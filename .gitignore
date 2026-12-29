@@ -1,0 +1,3 @@
+.ml-cache/
+.playwright-mcp/
+node_modules/

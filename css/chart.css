@@ -1,0 +1,361 @@
+:root {
+  --tone-page: #f4f0e6;
+  --tone-panel: #fffdf7;
+  --tone-canvas: #fffaf0;
+  --tone-text: #3b3a35;
+  --tone-muted: #6b665c;
+  --tone-border: #d8d0c0;
+  --tone-input: #fffdf7;
+  --tone-button: #e2e8ea;
+  --up: #d52b36;
+  --down: #2864d7;
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--tone-panel);
+  color: var(--tone-text);
+  font:
+    12px/1.35 'Segoe UI',
+    'Malgun Gothic',
+    system-ui,
+    sans-serif;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+  background: none;
+  border: 1px solid var(--tone-border);
+  border-radius: 4px;
+}
+button:focus-visible,
+input:focus-visible,
+canvas:focus-visible {
+  outline: 2px solid #286cbd;
+  outline-offset: -2px;
+}
+.panel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  flex: none;
+  padding: 0 6px 0 10px;
+  border-bottom: 1px solid var(--tone-border);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.panel-head h2 {
+  margin: 0;
+  font-size: 13px;
+}
+#latestPrice {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.up {
+  color: var(--up);
+}
+.down {
+  color: var(--down);
+}
+#latestTime {
+  margin-left: auto;
+  color: var(--tone-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+#settingsToggle {
+  border: 0;
+  font-size: 16px;
+  line-height: 1;
+  padding: 5px 6px;
+}
+#priceBadges {
+  display: flex;
+  gap: 4px;
+  overflow: hidden;
+}
+.mfi-alert {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #fbe3e3;
+  color: #a60012;
+  font-size: 11px;
+  font-weight: 700;
+}
+.mfi-alert[data-state='under'] {
+  background: #e0eafb;
+  color: #003d9c;
+}
+.stack {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+}
+section {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 98px;
+  min-width: 0;
+  padding: 0 6px 2px;
+  border-bottom: 1px solid var(--tone-border);
+  background: var(--tone-panel);
+}
+.price-card {
+  flex: 3 0 220px;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+.trade-flow-card {
+  flex: 2 0 190px;
+}
+section > h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 19px;
+  flex: none;
+  margin: 0;
+  padding-right: 50px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--tone-muted);
+  white-space: nowrap;
+  overflow: hidden;
+}
+section canvas {
+  display: block;
+  width: 100%;
+  height: 0;
+  min-height: 0;
+  flex: 1 1 0;
+  background: var(--tone-canvas);
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+section.chart-collapsed {
+  display: none;
+}
+.chart-visibility-button,
+.chart-reorder-handle {
+  position: absolute;
+  top: 1px;
+  height: 17px;
+  padding: 0 5px;
+  border: 0;
+  font-size: 11px;
+  line-height: 17px;
+  color: var(--tone-muted);
+  opacity: 0.45;
+  z-index: 2;
+}
+.chart-visibility-button {
+  right: 4px;
+}
+.chart-reorder-handle {
+  right: 36px;
+  cursor: grab;
+  touch-action: none;
+}
+section:hover > .chart-visibility-button,
+section:hover > .chart-reorder-handle,
+.chart-visibility-button:focus,
+.chart-reorder-handle:focus {
+  opacity: 1;
+}
+.price-card > .chart-visibility-button {
+  display: none;
+}
+.price-card > .chart-reorder-handle {
+  right: 4px;
+}
+.chart-reorder-target {
+  outline: 2px solid #ed9b25;
+  outline-offset: -2px;
+}
+.chart-reorder-dragging {
+  opacity: 0.6;
+}
+.dual-note,
+.legend {
+  display: none;
+}
+.ema-legend {
+  display: flex;
+  gap: 7px;
+}
+.ema-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 400;
+}
+.ema-legend span:before {
+  content: '';
+  width: 11px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--c);
+}
+.absorption-legend {
+  position: absolute;
+  top: 2px;
+  right: 66px;
+  font-size: 10px;
+  color: var(--tone-muted);
+  cursor: help;
+}
+.absorption-legend b {
+  font-weight: 600;
+}
+.absorption-sell {
+  color: #087a62;
+}
+.absorption-buy {
+  color: #b83f20;
+}
+.timeline {
+  width: 100%;
+  height: 14px;
+  margin: 2px 0;
+  accent-color: #286cbd;
+  cursor: pointer;
+}
+.price-timeline-row {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  flex: none;
+}
+.price-timeline-step {
+  border: 0;
+  font-size: 10px;
+  padding: 3px 5px;
+  color: var(--tone-muted);
+}
+.cross {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+.cross.v {
+  width: 0;
+  border-left: 1px dashed #3d4a57;
+}
+.cross.h {
+  height: 0;
+  border-top: 1px dashed #3d4a57;
+}
+.williams-match-alert {
+  position: absolute;
+  z-index: 4;
+  top: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 9px;
+  border: 1px solid #c67800;
+  background: #ffe9a8;
+  color: #512900;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.mfi-price-alert-line {
+  position: absolute;
+  width: 3px;
+  z-index: 3;
+  pointer-events: none;
+  background: #e5484d;
+}
+.mfi-price-alert-line[data-direction='under'] {
+  background: #2587e8;
+}
+.mfi-price-alert-notice {
+  position: absolute;
+  z-index: 6;
+  top: 46px;
+  right: 14px;
+  padding: 4px 8px;
+  background: #b02a38;
+  color: #fff;
+  font-weight: 700;
+}
+.mfi-price-alert-notice[data-direction='under'] {
+  background: #126b98;
+}
+.sheet {
+  display: none;
+  position: absolute;
+  inset: 34px 0 auto 0;
+  z-index: 20;
+  padding: 10px 12px 14px;
+  max-height: calc(100% - 34px);
+  overflow: auto;
+  background: var(--tone-panel);
+  border-bottom: 1px solid var(--tone-border);
+  box-shadow: 0 10px 24px rgba(40, 34, 20, 0.18);
+}
+.settings-open .sheet {
+  display: block;
+}
+.sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sheet-head span {
+  color: var(--tone-muted);
+  font-size: 11px;
+}
+.sheet-head button {
+  margin-left: auto;
+  padding: 4px 10px;
+}
+.sheet h3 {
+  margin: 12px 0 6px;
+  font-size: 12px;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+.fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--tone-muted);
+}
+.fields input {
+  width: 100%;
+  padding: 5px 6px;
+  border: 1px solid var(--tone-border);
+  border-radius: 4px;
+  background: var(--tone-input);
+  color: var(--tone-text);
+}

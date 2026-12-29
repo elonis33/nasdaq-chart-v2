@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>구간 예측</title>
+    <link rel="stylesheet" href="../css/predict.css" />
+  </head>
+  <body>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="segment" aria-selected="true">구간 예측</button><button role="tab" data-tab="backtest" aria-selected="false">백테스트</button
+      ><button role="tab" data-tab="models" aria-selected="false">모델 성적</button>
+    </nav>
+    <p id="verdict" class="verdict"></p>
+    <main id="segment" class="split">
+      <section>
+        <div class="controls">
+          <label>종목<select id="symbol"><option value="QQQUSDT">나스닥</option><option value="SPYUSDT">S&amp;P 500</option></select></label>
+          <label>시간봉<select id="tf"><option value="5">5분</option><option value="10">10분</option><option value="20">20분</option></select></label>
+          <div class="group"><button id="zoomIn" type="button" aria-label="확대">＋</button><button id="zoomOut" type="button" aria-label="축소">－</button></div>
+          <button id="latest" type="button">최신으로</button><button id="random" type="button">랜덤 과거</button>
+          <label class="check"><input id="hide" type="checkbox" checked />선택 이후 가리기</label>
+          <span id="status" role="status">데이터 여는 중</span>
+        </div>
+        <div class="plot"><canvas id="chart" aria-label="가격 차트. 드래그해서 구간을 선택하세요."></canvas><div id="tip" class="tip" hidden></div></div>
+        <input id="scroll" type="range" min="0" max="0" value="0" aria-label="표시 위치" />
+        <p class="hint">차트를 드래그하면 구간이 선택됩니다(1시간~24시간). 휠로 시간 이동, 화살표 키로 선택 구간을 한 봉씩 옮깁니다. 시간은 한국 시간입니다.</p>
+      </section>
+      <aside>
+        <h2 id="segTitle">선택한 구간</h2>
+        <p id="segInfo" class="hint"></p>
+        <div id="result"></div>
+      </aside>
+    </main>
+    <main id="backtest" hidden>
+      <div class="controls">
+        <label>예측 시간<select id="btHorizon"></select></label>
+        <label>기간<select id="btPeriod"><option value="hold">최종 시험 (10~12월)</option><option value="sel">모델 선택에 쓴 기간 (4~9월)</option><option value="all">전체 (4~12월)</option></select></label>
+        <label>방향<select id="btSide"><option value="both">매수·매도</option><option value="long">매수만</option><option value="short">매도만</option></select></label>
+        <label>진입 기준 (50%에서 ±%p)<input id="btMargin" type="number" min="0" max="30" step="0.5" /></label>
+        <label>왕복 비용 (%)<input id="btCost" type="number" min="0" max="5" step="0.01" value="0.14" /></label>
+        <button id="btCsv" type="button">거래 CSV 저장</button>
+      </div>
+      <p class="hint">신호 봉이 끝난 다음 봉 시가에 들어가 예측 시간이 지나면 나옵니다. 한 번에 한 포지션, 레버리지 없음. 비용 0.14%는 게임 기본값(편도 수수료 0.05% + 미끄러짐 0.02%)의 왕복입니다. 신호는 최근 4시간 구간으로 계산하며, 각 달은 그 전까지의 자료로만 학습한 모델이 예측했습니다.</p>
+      <div id="btStats" class="tablewrap"></div>
+      <div class="legend"><span style="--c: #235f9f">나스닥</span><span style="--c: #c2621a">S&amp;P 500</span></div>
+      <div class="plot"><canvas id="equity" aria-label="누적 수익률"></canvas><div id="eqTip" class="tip" hidden></div></div>
+      <h2>진입 기준별 결과</h2>
+      <div id="btGrid" class="tablewrap"></div>
+    </main>
+    <main id="models" hidden>
+      <div class="controls"><label>예측 시간<select id="mHorizon"></select></label></div>
+      <div id="mInfo"></div>
+      <div id="mTable" class="tablewrap"></div>
+      <h2>예측 확률과 실제 상승 비율</h2>
+      <p class="hint">예측을 확률 순서로 10묶음으로 나눴습니다. 두 값이 가까울수록 확률을 믿을 수 있습니다.</p>
+      <div id="mCalib" class="tablewrap"></div>
+    </main>
+    <script src="../js/hub.js"></script><script src="../js/ml-core.js"></script><script src="../js/predict.js"></script>
+  </body>
+</html>

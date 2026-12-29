@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>차트 패널</title><link rel="stylesheet" href="css/chart.css">
+</head>
+<body class="embedded">
+<div id="settingsSheet" class="sheet" aria-label="지표 설정">
+  <div class="sheet-head"><b>지표 설정</b><span>같은 시간봉의 두 종목에 함께 적용 · 자동 저장</span><button type="button" id="settingsClose">닫기</button></div>
+  <h3>이동평균(EMA) 기간</h3>
+  <div class="fields controls">
+    <label>초단기<input id="superfast" type="number" min="1" max="3000" value="20"></label>
+    <label>단기<input id="fast" type="number" min="1" max="3000" value="50"></label>
+    <label>중기<input id="slow" type="number" min="2" max="3000" value="100"></label>
+    <label>장기<input id="extra" type="number" min="3" max="3000" value="200"></label>
+    <label>초장기<input id="ultra" type="number" min="1" max="3000" value="300"></label>
+    <label>초초장기<input id="maxema" type="number" min="1" max="3000" value="400"></label>
+  </div>
+  <h3>Williams · SMI 기간과 일치율</h3><div id="dualSettings" class="fields"></div>
+  <h3>과매수 · 과매도 기준</h3><div id="levelSettings" class="fields"></div>
+</div>
+<header class="panel-head">
+  <h2 id="priceTitle"></h2><b id="latestPrice"></b><span id="priceBadges"></span><time id="latestTime"></time>
+  <button type="button" id="settingsToggle" aria-expanded="false" title="지표 설정" aria-label="지표 설정">⚙</button>
+</header>
+<div class="stack">
+  <section class="price-card"><h2>가격 <span id="emaLegend" class="ema-legend"></span></h2><canvas id="price" aria-label="가격 차트"></canvas><input id="slider" class="timeline" type="range" min="0" max="0" value="0" aria-label="표시 시점"></section>
+  <section class="small"><h2>Williams %R</h2><canvas id="will" aria-label="Williams %R 두 기간"></canvas></section>
+  <section class="small"><h2>SMI</h2><canvas id="wratio" aria-label="SMI 두 기간"></canvas></section>
+</div>
+<span id="status" hidden></span><div id="tooltip" hidden></div>
+<script src="js/hub.js"></script><script src="js/chart.js"></script>
+</body></html>
