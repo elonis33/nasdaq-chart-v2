@@ -531,7 +531,7 @@ async function init() {
   const pnl = Number(record.cash) - Number(record.initial),
     ret = Number(record.initial) > 0 ? (pnl / Number(record.initial)) * 100 : null;
   $('summary').textContent =
-    `ver${version} · 게임 시작 ${Number.isFinite(record.startedAt) ? fmt(record.startedAt) : '기록 없음'} · 차트 ${fmt(record.start)} ~ ${fmt(end)} · 수익률 ${Number.isFinite(ret) ? number(ret) + '%' : '—'} · 거래 ${events.length}건`;
+    `${version === 2 ? '엑셀' : '바이낸스'} · 게임 시작 ${Number.isFinite(record.startedAt) ? fmt(record.startedAt) : '기록 없음'} · 차트 ${fmt(record.start)} ~ ${fmt(end)} · 수익률 ${Number.isFinite(ret) ? number(ret) + '%' : '—'} · 거래 ${events.length}건`;
   $('symbol').value = events[0]?.symbol === 'SPYUSDT' ? 'SPYUSDT' : 'QQQUSDT';
   try {
     if (version === 1) {

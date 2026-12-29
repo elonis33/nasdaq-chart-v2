@@ -2688,7 +2688,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
       bar = v ? bars[v.b] : null;
     latest.textContent = bar ? time(bar.time) : '';
     if (bar) {
-      const before = bars[v.b - 1]?.close ?? bar.open,
+      const before = (bars[nearestBar(bar.time - 86400000)] ?? bar).close, // 24시간 전 종가와 비교
         diff = (bar.close / before - 1) * 100;
       price.textContent =
         bar.close.toLocaleString('ko-KR', { maximumFractionDigits: 2, minimumFractionDigits: 2 }) + ' (' + (diff >= 0 ? '+' : '') + diff.toFixed(2) + '%)';

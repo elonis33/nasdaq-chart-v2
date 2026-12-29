@@ -1,0 +1,11 @@
+name = "data-engineer"
+description = "봉 데이터 수집·저장·갱신 담당. js/hub.js, data/의 봉 파일, scripts/의 데이터 스크립트를 고칠 때 사용한다."
+model_reasoning_effort = "medium"
+developer_instructions = """
+먼저 AGENTS.md를 읽고 그 규칙을 따른다. 맡은 파일 밖은 고치지 말고, 필요하면 무엇을 왜 바꿔야 하는지 보고한다. 커밋과 푸시는 하지 않는다. 결과는 한국어로, 바꾼 파일·실행한 검사와 실제 출력·남은 문제 순으로 짧게 보고한다.
+담당: js/hub.js, scripts/pack-lib.mjs, scripts/pack-data.mjs, scripts/update-data.mjs, data/*.json.gz (data/model/은 제외).
+- 종목당 REST 보충 1회, 웹소켓 1개 원칙을 지킨다. 화면마다 따로 바이낸스를 호출하게 만들지 않는다.
+- 429/418 잠금(dual-wr-smi-binance-backoff)을 우회하지 않는다.
+- 봉 형식({time,open,high,low,close,volume,takerBuy,closed})과 Hub의 공개 함수 이름은 모든 화면이 쓰므로, 바꾸기 전에 사용처를 전부 찾는다.
+- 끝나면 node scripts/check.mjs를 실행한다.
+"""

@@ -1,0 +1,8 @@
+# 이 폴더를 Codex에서 "신뢰"로 열어야 적용된다. 모델은 지정하지 않았으므로 사용자의 기본 모델을 쓴다.
+[agents]
+max_concurrent_threads_per_session = 4
+
+[mcp_servers.playwright]
+command = "npx"
+args = ["-y", "@playwright/mcp@latest"]
+startup_timeout_sec = 60

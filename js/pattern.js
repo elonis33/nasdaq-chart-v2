@@ -661,7 +661,7 @@ function updateSelection(a, b) {
         ? ' · 10~1,000봉을 선택해 주세요.'
         : ' · 선택 구간에 실제 데이터 누락이 있습니다.'
       : !priceValid && smiValid && ver2PriceValid
-        ? ' · 기존 검색 EMA 이전 봉 부족: ver2·ver3 검색 가능'
+        ? ' · 가격 · EMA 검색에 필요한 이전 봉 부족: 다른 검색은 가능'
         : !priceValid && smiValid
           ? ' · EMA 이전 봉 부족: SMI만 검색 가능'
           : !priceValid
@@ -962,7 +962,7 @@ async function search(mode = 1) {
   searching = true;
   $('symbol').disabled = $('tf').disabled = $('load').disabled = $('samplePercent').disabled = true;
   $('search').disabled = $('searchV2').disabled = $('searchV3').disabled = $('searchV4').disabled = $('compareEmaGap').disabled = true;
-  const title = mode === 4 ? 'ver4 SMI 합산만' : mode === 3 ? 'ver3 SMI만' : mode === 2 ? 'ver2 가격 + SMI' : '가격';
+  const title = mode === 4 ? 'SMI 합산' : mode === 3 ? 'SMI 두 선' : mode === 2 ? '가격 + SMI' : '가격';
   $('resultTitle').textContent = '2. 검색 결과 · ' + title + ' · ' + percent + '% (' + offsets.length + '/' + n + '봉)';
   $('results').textContent = '과거 구간을 비교하고 있습니다…';
   try {
@@ -1002,8 +1002,8 @@ async function search(mode = 1) {
         el.querySelector('p').textContent = `차이 지수 ${m.score.toFixed(3)} · 가격봉 50% + EMA 중심선 거리 25% + EMA 간격 25% · 작을수록 비슷합니다.`;
       if (mode === 2)
         el.querySelector('p').textContent = includeGap
-          ? `ver2 차이 지수 ${m.score.toFixed(3)} · 가격봉 1/3 + EMA 중심·간격 1/3 + SMI 1/3 · 작을수록 비슷합니다.`
-          : `ver2 차이 지수 ${m.score.toFixed(3)} · 가격·이동평균 50% + SMI 50% · 작을수록 비슷합니다.`;
+          ? `차이 지수 ${m.score.toFixed(3)} · 가격봉 1/3 + EMA 중심·간격 1/3 + SMI 1/3 · 작을수록 비슷합니다.`
+          : `차이 지수 ${m.score.toFixed(3)} · 가격·이동평균 50% + SMI 50% · 작을수록 비슷합니다.`;
       if (mode === 4) el.querySelector('p').textContent = `ver4 차이 지수 ${m.score.toFixed(3)} · SMI 합산값 비교 · 작을수록 비슷합니다.`;
       if (mode === 3) el.querySelector('p').textContent = `ver3 차이 지수 ${m.score.toFixed(3)} · SMI 두 선 비교 · 작을수록 비슷합니다.`;
       el.querySelector('p').textContent += ' · ' + percent + '% (' + offsets.length + '/' + n + '봉)';
