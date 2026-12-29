@@ -12,64 +12,9 @@ button{width:100%;margin-top:8px;padding:14px;border:0;border-radius:8px;backgro
 </head>
 <body>
 <h1>Codex 프롬프트 복사</h1><p>임시 페이지입니다. 다 쓰면 지웁니다.</p>
-<h2>1단계: 내려받기와 준비</h2><p>지금 연결된 Codex에 보냅니다.</p>
-<textarea readonly>https://github.com/elonis33/nasdaq-chart-v2 저장소를 이 PC에서 이어서 개발하려고 해. 아래를 순서대로 해줘.
-1. git과 Node.js(20 이상)가 있는지 확인하고, 없으면 설치해도 되는지 나에게 먼저 물어봐.
-2. 문서 폴더에 저장소를 clone해줘. 같은 이름의 폴더가 이미 있으면 덮어쓰지 말고 알려줘.
-3. 그 폴더에서 node scripts/check.mjs를 실행하고 결과를 알려줘.
-4. .codex/config.toml 내용을 확인해서 설명해주고, 이 프로젝트의 서브에이전트와 MCP가 적용되도록 내 사용자 설정(~/.codex/config.toml)에 이 폴더만 trusted로 추가해줘. 기존 설정은 지우거나 바꾸지 마.
-5. clone한 폴더의 전체 경로를 알려줘.
-사이트 파일은 고치지 말고, 커밋과 푸시도 하지 마.</textarea><button type="button">1단계 복사</button>
-<h2>2단계: 인식 확인과 화면 점검</h2><p>1단계가 알려준 폴더에서 새 대화를 열고 보냅니다.</p>
-<textarea readonly>AGENTS.md, docs/BACKLOG.md, docs/ML_ROADMAP.md를 읽어줘. 서브에이전트 6개, 스킬 5개, playwright MCP가 인식되는지 확인해서 표로 알려줘. 안 되는 것이 있으면 원인을 찾아 고쳐줘. 그다음 $verify-site 순서대로 화면을 점검하고 결과를 알려줘. 사이트 파일은 아직 고치지 마.</textarea><button type="button">2단계 복사</button>
-<h2>2-1단계: npx를 찾을 수 없다고 할 때</h2><p>2단계를 하던 대화에 이어서 보냅니다.</p>
-<textarea readonly>npx와 npm을 찾을 수 없는 문제를 해결해줘.
-1. 먼저 원인만 확인해줘. 지금 쓰는 node의 전체 경로와 버전, 그 node가 Codex에 포함된 것인지 정식 설치본인지, 기본 설치 위치(Windows라면 C:\Program Files\nodejs)에 npm과 npx가 있는지 알려줘.
-2. 정식 Node.js가 없으면 공식 LTS 버전을 설치해줘. Windows라면 winget install --id OpenJS.NodeJS.LTS -e --source winget 을 써도 돼. 관리자 승인 창이 필요하면 멈추고 알려줘.
-3. 이미 설치되어 있는데 못 찾는 것이면 다시 설치하지 말고, 이 대화의 PATH에 설치 폴더를 추가해서 써줘. 기존 PATH 값은 지우지 마.
-4. npm --version, npx --version, npx -y @playwright/mcp@latest --version 이 되는지 확인해줘.
-5. playwright MCP 설정은 저장소의 .codex/config.toml에 이미 있으니 중복 등록하지 마.
-6. Codex 프로그램을 직접 끄거나 다시 시작하지 마. 내가 휴대폰으로 원격 접속 중이라 연결이 끊길 수 있어. 재시작이 필요하면 알려만 줘.
-7. MCP가 아직 안 되더라도 node scripts/check.mjs를 실행하고, 확인한 것과 못 한 것을 나눠서 알려줘.
-사이트 파일은 고치지 말고, 커밋과 푸시도 하지 마.</textarea><button type="button">2-1단계 복사</button>
-<h2>2-2단계: 준비된 Node.js를 Codex에 연결</h2><p>같은 대화에 이어서 보냅니다.</p>
-<textarea readonly>별도로 준비한 공식 Node.js LTS를 Codex가 계속 쓸 수 있게 연결해줘. 내 사용자 계정의 PATH를 바꾸는 것을 허락할게. 시스템 전체 PATH와 관리자 권한은 쓰지 마.
-1. 준비한 Node.js 폴더의 전체 경로를 알려줘. 임시 폴더나 이 저장소 안에 있으면 내 사용자 폴더 아래의 지워지지 않을 위치로 복사하고, 거기서 node, npm, npx가 실행되는지 확인해줘.
-2. 바꾸기 전의 사용자 PATH 값을 파일로 백업하고 그 위치를 알려줘.
-3. 사용자 PATH 맨 앞에 그 폴더를 추가해줘. 기존 값은 하나도 지우거나 줄이지 말고, 이미 있으면 중복해서 넣지 마. Windows라면 값이 잘릴 수 있는 setx는 쓰지 마.
-4. 추가한 뒤 사용자 PATH를 다시 읽어서 기존 값이 모두 남아 있는지 백업과 비교해줘.
-5. 저장소의 .codex/config.toml은 고치지 마. 내 PC 경로가 공개 저장소에 올라가면 안 돼.
-6. Codex를 끄거나 다시 시작하지 마. 휴대폰으로 원격 접속 중이야. 재시작은 내가 집에서 할게.
-7. 재시작 전까지는 이 대화 안에서만 PATH에 그 폴더를 추가하고, MCP 대신 Playwright를 명령으로 직접 실행해서 $verify-site의 화면 점검을 해줘. 저장소 안에 패키지를 설치하지 말고, 확인한 것과 못 한 것을 나눠서 알려줘.
-사이트 파일은 고치지 말고, 커밋과 푸시도 하지 마.</textarea><button type="button">2-2단계 복사</button>
-<h2>3단계: 예상 움직임 폭 개발</h2><p>2단계가 문제없이 끝난 뒤 보냅니다.</p>
-<textarea readonly>$ml-experiment를 읽고 docs/ML_ROADMAP.md의 과제 1(예상 움직임 폭)을 진행해줘. ml-researcher가 합격 기준을 먼저 문서에 적고 실험하고, backtest-auditor가 독립적으로 검증하게 해. "채택"이면 chart-engineer가 구간 예측 화면에 추가하고 qa-tester가 확인해줘. 기준에 못 미치면 억지로 맞추지 말고 그대로 알려줘. 커밋과 푸시는 하지 말고, 끝나면 바뀐 화면을 캡처해서 보여줘.</textarea><button type="button">3단계 복사</button>
-<h2>4단계: 결과 확인</h2><p>3단계를 하던 대화에 보냅니다.</p>
-<textarea readonly>3단계 결과를 배포해도 되는지 판단할 수 있게 정리해줘. 파일은 고치지 마.
-1. backtest-auditor의 판정(채택/보류/기각)과 이유
-2. 실험 전에 적은 합격 기준과 실제 숫자를 나란히 놓은 표. 예측 시간별 R², 기준선 R², 80% 범위의 실제 포함률을 넣어줘
-3. 합격 기준을 실험 뒤에 바꾼 적이 있는지, 2026년 10~12월을 새 최종 시험처럼 쓰지 않았는지
-4. git status와 git diff --stat 결과
-5. node scripts/check.mjs 결과
-6. 구간 예측 화면을 PC 폭과 휴대폰 폭으로 캡처한 이미지
-7. 확인하지 못한 항목</textarea><button type="button">4단계 복사</button>
-<h2>4-1단계: 결과를 검토용으로 올리기</h2><p>4단계를 하던 대화에 이어서 보냅니다. 사이트에는 반영되지 않습니다.</p>
-<textarea readonly>방금 정리한 결과를 다른 검토자가 GitHub에서 볼 수 있게 올려줘. main에는 절대 커밋하거나 푸시하지 마.
-1. 방금 답변 전체를 docs/REVIEW_움직임폭.md로 저장해줘. 화면 캡처가 있으면 docs/review/ 폴더에 넣어줘.
-2. 이메일, 토큰, 내 PC의 폴더 경로나 사용자 이름이 들어 있으면 지워줘. 공개 저장소야.
-3. review/movement-range 브랜치를 새로 만들어 3단계에서 바꾼 파일과 위 파일만 커밋하고, 그 브랜치만 푸시해줘. 강제 푸시는 하지 마.
-4. GitHub 로그인이 필요해서 푸시가 안 되면 멈추고 알려줘.
-5. 답변은 아래 형식으로 10줄 이내로만 해줘.
-푸시: 성공/실패
-감사 판정: 채택/보류/기각, 이유 한 줄
-80% 범위 실제 포함률: 30분, 1시간, 2시간, 4시간
-R²와 기준선 R²: 30분, 1시간, 2시간, 4시간
-합격 기준을 실험 뒤에 바꿨는지: 예/아니오
-자동 검사: 통과/실패
-확인 못 한 것: 한 줄</textarea><button type="button">4-1단계 복사</button>
-<h2>5단계: 배포</h2><p>4단계 결과가 "채택"이고 화면이 괜찮을 때만 보냅니다.</p>
-<textarea readonly>$release-site 순서대로 배포해줘. GitHub에 새 커밋이 있으니 내 변경을 먼저 커밋하고 git pull --rebase로 합친 다음 푸시해줘. 충돌이 나거나 GitHub 로그인이 필요하면 멈추고 알려줘. 강제 푸시는 하지 마. 배포 뒤 https://elonis33.github.io/nasdaq-chart-v2/ 에서 바뀐 내용이 보이는지 확인해줘.</textarea><button type="button">5단계 복사</button>
-<h2>6단계: 유사 구간 "그 뒤 결과" 통계</h2><p>5단계까지 끝난 뒤, 같은 폴더에서 새 대화를 열고 보냅니다.</p>
+<h2>5단계: 집 PC를 최신으로 맞추기</h2><p>움직임 폭은 불합격이라 배포하지 않습니다. 기록은 GitHub에 합쳐 두었습니다.</p>
+<textarea readonly>이 저장소를 GitHub의 main과 똑같이 맞춰줘. 먼저 git status로 커밋하지 않은 변경이 있는지 확인하고, 있으면 멈추고 알려줘. 없으면 git switch main 후 git pull --ff-only를 하고 node scripts/check.mjs 결과를 알려줘. 커밋과 푸시는 하지 마.</textarea><button type="button">5단계 복사</button>
+<h2>6단계: 유사 구간 "그 뒤 결과" 통계</h2><p>5단계가 끝난 뒤, 같은 폴더에서 새 대화를 열고 보냅니다.</p>
 <textarea readonly>유사 구간 검색 결과에 "그 뒤 결과" 통계를 추가해줘. 찾은 구간들의 30분·1시간·2시간·4시간 뒤 상승 횟수와 평균 움직임을, 같은 기간 전체 평균과 나란히 보여줘. 서로 겹치는 구간은 한 번만 세고, 선택한 구간보다 뒤에 있는 자료는 쓰지 마. 20개보다 적으면 "표본 부족"이라고 표시해줘. chart-engineer가 만들고 backtest-auditor가 계산을, qa-tester가 화면을 확인해줘. 커밋과 푸시는 내가 말할 때만 해.</textarea><button type="button">6단계 복사</button>
 <h2>마지막: 임시 페이지 지우기</h2><p>프롬프트를 다 쓴 뒤 보냅니다.</p>
 <textarea readonly style="height:90px">임시 페이지 phone.html을 삭제하고 커밋해서 푸시해줘. 다른 파일은 건드리지 마.</textarea><button type="button">지우기 프롬프트 복사</button>
