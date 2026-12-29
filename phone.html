@@ -53,6 +53,20 @@ button{width:100%;margin-top:8px;padding:14px;border:0;border-radius:8px;backgro
 5. node scripts/check.mjs 결과
 6. 구간 예측 화면을 PC 폭과 휴대폰 폭으로 캡처한 이미지
 7. 확인하지 못한 항목</textarea><button type="button">4단계 복사</button>
+<h2>4-1단계: 결과를 검토용으로 올리기</h2><p>4단계를 하던 대화에 이어서 보냅니다. 사이트에는 반영되지 않습니다.</p>
+<textarea readonly>방금 정리한 결과를 다른 검토자가 GitHub에서 볼 수 있게 올려줘. main에는 절대 커밋하거나 푸시하지 마.
+1. 방금 답변 전체를 docs/REVIEW_움직임폭.md로 저장해줘. 화면 캡처가 있으면 docs/review/ 폴더에 넣어줘.
+2. 이메일, 토큰, 내 PC의 폴더 경로나 사용자 이름이 들어 있으면 지워줘. 공개 저장소야.
+3. review/movement-range 브랜치를 새로 만들어 3단계에서 바꾼 파일과 위 파일만 커밋하고, 그 브랜치만 푸시해줘. 강제 푸시는 하지 마.
+4. GitHub 로그인이 필요해서 푸시가 안 되면 멈추고 알려줘.
+5. 답변은 아래 형식으로 10줄 이내로만 해줘.
+푸시: 성공/실패
+감사 판정: 채택/보류/기각, 이유 한 줄
+80% 범위 실제 포함률: 30분, 1시간, 2시간, 4시간
+R²와 기준선 R²: 30분, 1시간, 2시간, 4시간
+합격 기준을 실험 뒤에 바꿨는지: 예/아니오
+자동 검사: 통과/실패
+확인 못 한 것: 한 줄</textarea><button type="button">4-1단계 복사</button>
 <h2>5단계: 배포</h2><p>4단계 결과가 "채택"이고 화면이 괜찮을 때만 보냅니다.</p>
 <textarea readonly>$release-site 순서대로 배포해줘. GitHub에 새 커밋이 있으니 내 변경을 먼저 커밋하고 git pull --rebase로 합친 다음 푸시해줘. 충돌이 나거나 GitHub 로그인이 필요하면 멈추고 알려줘. 강제 푸시는 하지 마. 배포 뒤 https://elonis33.github.io/nasdaq-chart-v2/ 에서 바뀐 내용이 보이는지 확인해줘.</textarea><button type="button">5단계 복사</button>
 <h2>6단계: 유사 구간 "그 뒤 결과" 통계</h2><p>5단계까지 끝난 뒤, 같은 폴더에서 새 대화를 열고 보냅니다.</p>
