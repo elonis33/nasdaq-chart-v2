@@ -1,6 +1,6 @@
 'use strict';
 // 전략 실험실의 공통 계산: 지표, 조건 판정, 매매 진행. 화면(js/lab.js)과 검사(scripts/check.mjs)가 함께 쓴다.
-// 지표 계산식은 js/chart.js와 같다(기간 100/200, Williams 평활 2, MFI 14 고정).
+// 지표 계산식은 js/chart.js와 같다(기간 100/200, MFI 14, Williams 평활은 차트 기본값인 5·10분 2, 20분 9).
 (function (root) {
   const WARMUP = 600;
   const weekend = t => { const d = new Date(t + 32400000), w = d.getUTCDay(), h = d.getUTCHours(); return (w === 6 && h >= 7) || w === 0 || (w === 1 && h < 7); };
@@ -25,7 +25,7 @@
     for (const n of [20, 50, 100, 200, 300, 400]) v['ema' + n] = ema(close, n);
     const tr = Float64Array.from(b, (x, i) => (i ? Math.max(x.high, b[i - 1].close) - Math.min(x.low, b[i - 1].close) : x.high - x.low)), atr = ema(tr, 50);
     v.gap = Float64Array.from(close, (_, i) => (v.ema100[i] - v.ema200[i]) / (atr[i] || 1)); v.gapAbs = v.gap.map(Math.abs);
-    [100, 200].forEach((n, k) => { const [H, L] = ranges(b, n); v['wr' + (k + 1)] = ema(close.map((c, i) => (H[i] === L[i] ? 0 : (-100 * (H[i] - c)) / (H[i] - L[i]))), 2); const num = seedEma(seedEma(close.map((c, i) => c - (H[i] + L[i]) / 2), 25), 2), den = seedEma(seedEma(close.map((_, i) => H[i] - L[i]), 25), 2); v['smi' + (k + 1)] = num.map((x, i) => (den[i] === 0 ? 0 : (200 * x) / den[i])); });
+    [100, 200].forEach((n, k) => { const [H, L] = ranges(b, n); v['wr' + (k + 1)] = ema(close.map((c, i) => (H[i] === L[i] ? 0 : (-100 * (H[i] - c)) / (H[i] - L[i]))), tf === 20 ? 9 : 2); const num = seedEma(seedEma(close.map((c, i) => c - (H[i] + L[i]) / 2), 25), 2), den = seedEma(seedEma(close.map((_, i) => H[i] - L[i]), 25), 2); v['smi' + (k + 1)] = num.map((x, i) => (den[i] === 0 ? 0 : (200 * x) / den[i])); });
     v.smiSum = v.smi1.map((x, i) => x + v.smi2[i]);
     v.mfi = new Float64Array(N).fill(NaN); v.cvd = new Float64Array(N).fill(NaN); v.absorb = new Float64Array(N);
     if (volume) {
@@ -47,7 +47,7 @@
     const a = s.v[l], b = typeof r === 'string' ? s.v[r] : null, x = a[i], y = b ? b[i] : r; if (!Number.isFinite(x) || !Number.isFinite(y)) return false; if (op === '>') return x > y; if (op === '<') return x < y;
     const x0 = a[i - 1], y0 = b ? b[i - 1] : r; if (!Number.isFinite(x0) || !Number.isFinite(y0)) return false; return op === 'up' ? x0 <= y0 && x > y : x0 >= y0 && x < y;
   }
-  const words = ([l, op, r]) => `${METRICS[l].name}이(가) ${typeof r === 'string' ? METRICS[r].name : r} ${OPS[op]}`;
+  const words = ([l, op, r]) => `${METRICS[l].name}: ${typeof r === 'string' ? METRICS[r].name : r}${op === '>' || op === '<' ? OPS[op] : ' ' + OPS[op]}`;
   function validate(st) {
     if (!st || typeof st !== 'object' || !/^[\w-]{1,60}$/.test(st.id || '') || typeof st.name !== 'string' || !st.name.trim()) return '이름이나 id가 없습니다'; if (![5, 10, 20].includes(st.tf)) return '시간봉은 5, 10, 20 중 하나여야 합니다'; if (!Array.isArray(st.entry) || !st.entry.length) return '진입 조건이 하나 이상 필요합니다'; if (!['both', 'long', 'short'].includes(st.direction)) return '방향이 잘못됐습니다';
     for (const c of [...st.entry, ...(st.exit || [])]) if (!Array.isArray(c) || !Object.hasOwn(METRICS, c[0]) || !Object.hasOwn(OPS, c[1]) || !(typeof c[2] === 'string' ? Object.hasOwn(METRICS, c[2]) : Number.isFinite(c[2]))) return '알 수 없는 조건: ' + JSON.stringify(c);

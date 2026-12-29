@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>전략 실험실</title>
+    <link rel="stylesheet" href="../css/predict.css" />
+    <link rel="stylesheet" href="../css/lab.css" />
+  </head>
+  <body>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="play" aria-selected="true">자동매매 실험</button><button role="tab" data-tab="all" aria-selected="false">전체 기간 성적</button
+      ><button role="tab" data-tab="manage" aria-selected="false">전략 관리</button>
+    </nav>
+    <main id="play">
+      <div class="controls">
+        <label>전략<select id="strategy"></select></label>
+        <label>종목<select id="symbol"><option value="QQQUSDT">나스닥</option><option value="SPYUSDT">S&amp;P 500</option></select></label>
+        <label>구간 길이<select id="days"><option value="5">1주</option><option value="10" selected>2주</option><option value="22">1개월</option><option value="44">2개월</option></select></label>
+        <label>왕복 비용 (%)<input id="cost" type="number" min="0" max="5" step="0.01" value="0.14" /></label>
+        <button id="random" type="button" class="primary">랜덤 구간에서 시작</button>
+      </div>
+      <div class="controls transport">
+        <button id="toggle" type="button">일시정지</button><button id="one" type="button">다음 봉</button><button id="next" type="button">다음 거래까지</button><button id="end" type="button">끝까지</button>
+        <label class="check">속도<select id="speed"><option value="5">느리게</option><option value="25" selected>보통</option><option value="100">빠르게</option><option value="400">아주 빠르게</option></select></label>
+        <div class="group"><button id="zoomIn" type="button" aria-label="확대">＋</button><button id="zoomOut" type="button" aria-label="축소">－</button></div>
+        <span id="status" role="status">데이터 여는 중</span>
+      </div>
+      <div class="split">
+        <section>
+          <div class="plot"><canvas id="chart" aria-label="자동매매 진행 차트"></canvas><div id="tip" class="tip" hidden></div></div>
+          <p class="hint">멈춘 뒤 휠로 지난 차트를 볼 수 있습니다. 거래 내역의 시간을 누르면 그 거래로 이동합니다. 시간은 한국 시간입니다.</p>
+          <h2>거래 내역</h2>
+          <div id="trades" class="tablewrap"></div>
+        </section>
+        <aside>
+          <h2>이번 실험</h2>
+          <div id="now"></div>
+          <div id="stats" class="tablewrap"></div>
+          <p id="record" class="hint"></p>
+          <h2 id="name"></h2>
+          <div id="about"></div>
+        </aside>
+      </div>
+    </main>
+    <main id="all" hidden>
+      <p class="hint">가진 자료 전체에서 모든 전략을 처음부터 끝까지 돌린 결과입니다. 랜덤 구간 몇 번보다 이 표가 더 믿을 만합니다. 비용은 자동매매 실험 탭의 값을 씁니다.</p>
+      <div id="allTable" class="tablewrap"></div>
+      <p class="hint">95% 범위는 거래 한 번의 평균 손익이 우연 때문에 달라질 수 있는 폭입니다. 0을 걸치면 우연과 구분되지 않습니다. 전략을 많이 시험할수록 우연히 좋아 보이는 것이 나오므로, 좋은 결과는 새 자료에서 한 번 더 확인하세요.</p>
+    </main>
+    <main id="manage" hidden>
+      <div class="controls"><button id="add" type="button" class="primary">새 전략 만들기</button><button id="restore" type="button">지운 기본 전략 되살리기</button><button id="export" type="button">내 전략 파일로 저장</button><button id="import" type="button">전략 파일 불러오기</button><input id="file" type="file" accept=".json,application/json" hidden /></div>
+      <p id="message" class="verdict" role="status"></p>
+      <div id="list"></div>
+      <form id="editor" hidden>
+        <h2 id="editTitle"></h2>
+        <div class="controls">
+          <label>이름<input id="fName" type="text" maxlength="40" required /></label>
+          <label>시간봉<select id="fTf"><option value="5">5분</option><option value="10">10분</option><option value="20">20분</option></select></label>
+          <label>방향<select id="fDirection"><option value="both">매수·매도</option><option value="long">매수만</option><option value="short">매도만</option></select></label>
+          <label>손절 (ATR 배수)<input id="fStop" type="number" min="0.1" max="50" step="0.1" /></label>
+          <label>익절 (ATR 배수, 0은 없음)<input id="fTarget" type="number" min="0" max="50" step="0.1" /></label>
+          <label>최대 보유 봉 수<input id="fMax" type="number" min="1" max="5000" step="1" /></label>
+        </div>
+        <p class="hint">조건은 매수 기준으로 적습니다. 매도 조건은 자동으로 반대로 만들어집니다. ATR은 평균 봉 크기입니다.</p>
+        <h2>진입 조건 (모두 만족하면 진입)</h2><div id="fEntry"></div><button type="button" data-add="fEntry">조건 추가</button>
+        <h2>청산 조건 (하나라도 만족하면 청산)</h2><div id="fExit"></div><button type="button" data-add="fExit">조건 추가</button>
+        <label class="wide">왜 통할 것 같은가요?<textarea id="fWhy" rows="2" maxlength="600" placeholder="근거를 먼저 적어 두면 결과에 맞춰 숫자를 고치는 실수를 줄일 수 있습니다."></textarea></label>
+        <div class="controls"><button type="submit" class="primary">저장</button><button id="cancel" type="button">취소</button></div>
+      </form>
+    </main>
+    <script src="../js/hub.js"></script><script src="../js/lab-core.js"></script><script src="../js/strategies.js"></script><script src="../js/lab.js"></script>
+  </body>
+</html>

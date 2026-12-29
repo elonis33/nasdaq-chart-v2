@@ -60,8 +60,8 @@
   narrow.addEventListener('change', layout);
 
   // ---------- 다른 화면 ----------
-  const pages = { pattern: 'pages/pattern.html', game: 'pages/game.html', history: 'pages/history.html', smi: 'pages/smi.html', predict: 'pages/predict.html' };
-  const sourced = new Set(['pattern', 'game', 'predict']); let pageFrames = new Map();
+  const pages = { pattern: 'pages/pattern.html', game: 'pages/game.html', history: 'pages/history.html', smi: 'pages/smi.html', predict: 'pages/predict.html', lab: 'pages/lab.html' };
+  const sourced = new Set(['pattern', 'game', 'predict', 'lab']); let pageFrames = new Map();
   function route() {
     const view = location.hash.slice(1); ui.view = pages[view] ? view : 'chart'; saveUi();
     for (const a of $('views').children) { if (a.hash === '#' + ui.view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
