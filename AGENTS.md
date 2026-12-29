@@ -14,6 +14,7 @@
 - `js/hub.js`: 데이터 허브. 저장 파일 → IndexedDB(`nasdaq-chart-v2`) → 바이낸스 REST 보충 → 웹소켓 1개. 모든 화면이 부모 창의 `Hub`를 함께 쓴다.
 - `chart.html` + `js/chart.js`: 차트 패널 하나. 전역 `render`/`merge`를 기능 블록이 차례로 감싼다.
 - `pages/*.html` + `js/{predict,pattern,game,history,replay,smi}.js`: 보조 화면. `?source=live|excel`.
+- `pages/lab.html` + `js/{lab-core,strategies,lab}.js`: 자동매매 전략 실험실. 전략 하나는 `js/strategies.js`의 객체 하나다.
 - `js/ml-core.js`: 특징 계산·추론·백테스트. 학습과 화면이 같은 파일을 쓴다.
 - `scripts/`: 데이터 갱신, 학습, 검사. `data/`: 봉 데이터, `data/model/`: 학습된 모델과 성적.
 
@@ -45,7 +46,7 @@
 - 하위 보고를 그대로 믿지 말고, 완료를 말하기 전에 총괄이 `node scripts/check.mjs`를 직접 실행한다.
 
 ## 스킬 (`.agents/skills/`)
-`$update-market-data` 데이터 갱신 · `$ml-experiment` 모델 실험·재학습 · `$add-indicator` 지표 추가 · `$verify-site` 화면 점검 · `$release-site` 배포
+`$update-market-data` 데이터 갱신 · `$ml-experiment` 모델 실험·재학습 · `$add-indicator` 지표 추가 · `$add-strategy` 매매 전략 추가·비교 · `$verify-site` 화면 점검 · `$release-site` 배포
 
 ## 더 볼 문서
-`docs/ML_ROADMAP.md` 예측 모델 현황과 다음 과제 · `docs/BACKLOG.md` 개선 목록 · `docs/CODEX_시작하기.md` 사용자용 안내와 프롬프트
+`docs/STRATEGIES.md` 매매 전략 규칙과 결과 · `docs/ML_ROADMAP.md` 예측 모델 현황과 다음 과제 · `docs/BACKLOG.md` 개선 목록 · `docs/CODEX_시작하기.md` 사용자용 안내와 프롬프트

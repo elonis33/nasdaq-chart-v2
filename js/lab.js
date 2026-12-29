@@ -26,7 +26,7 @@
   const cost = () => Math.max(0, Math.min(5, +$('cost').value || 0)) / 200; // 왕복 % → 편도 비율
 
   // ---------- 실험 진행 ----------
-  let run = null, playing = false, last = 0, owed = 0, count = 180, hover = null, look = null, ticket = 0, saved = false, shown = -1;
+  let run = null, playing = false, last = 0, owed = 0, count = innerWidth < 760 ? 80 : 180, hover = null, look = null, ticket = 0, saved = false, shown = -1;
   async function start() {
     const st = current(), id = ++ticket; playing = false; run = null; paint(); refresh(); if (!st) { $('status').textContent = '전략이 없습니다. 전략 관리에서 추가하세요.'; return; }
     if (blocked(st)) { $('status').textContent = '이 전략은 거래량이 필요합니다. 위에서 바이낸스 실시간을 고르세요.'; return; }
