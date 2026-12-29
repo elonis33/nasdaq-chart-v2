@@ -5,6 +5,7 @@ const $ = (id) => document.getElementById(id),
   KST = 9 * 3600000;
 let raw = [],
   bars = [],
+  outcomeBars = [],
   emas = [],
   gapEmas = [],
   smi = [],
@@ -646,6 +647,10 @@ function restoreSearchButtons() {
 function updateSelection(a, b) {
   if (searching) return;
   if (a > b) [a, b] = [b, a];
+  if (selected && (selected[0] !== a || selected[1] !== b) && $('results').querySelector('.outcomes, .result')) {
+    $('resultTitle').textContent = '2. 검색 결과';
+    $('results').textContent = '선택 구간이 바뀌었습니다. 다시 검색해 주세요.';
+  }
   selected = [a, b];
   $('start').value = inputTime(bars[a].time);
   $('end').value = inputTime(bars[b].time);
@@ -718,11 +723,17 @@ async function load() {
   const job = ++loadJob;
   try {
     let complete;
-    if (SOURCE === 'excel') complete = await Hub.excel(symbol, tf);
-    else complete = Hub.aggregate(await Hub.fresh(symbol), tf).filter((b) => b.closed);
+    let five;
+    if (SOURCE === 'excel') {
+      [complete, five] = await Promise.all([Hub.excel(symbol, tf), Hub.excel(symbol, 5)]);
+    } else {
+      five = (await Hub.fresh(symbol)).filter((b) => b.closed);
+      complete = Hub.aggregate(five, tf).filter((b) => b.closed);
+    }
     if (job !== loadJob) return;
     raw = [];
     bars = clean(complete).filter((b) => b.time + tf * 60000 <= Date.now());
+    outcomeBars = clean(five).filter((b) => b.time + STEP <= Date.now());
     if (bars.length < Math.min(warmup, Math.max(...smiSettings.periods) + 26) + 20)
       throw Error('EMA 또는 SMI 계산에 필요한 이전 봉을 포함해 데이터가 부족합니다.');
     emas = periods.filter((n) => n > 0).map((n) => ema(bars, n));
@@ -733,6 +744,7 @@ async function load() {
     updateSelection(Math.max(0, bars.length - 41), bars.length - 1);
   } catch (e) {
     bars = [];
+    outcomeBars = [];
     selected = null;
     $('status').textContent = '불러오기 실패: ' + e.message;
     drawOverview();
@@ -950,6 +962,49 @@ function addContext(result, match, n) {
     );
   addEventListener('resize', redraw);
 }
+// A result is observed at the selected candle's close. Use exact elapsed time,
+// five-minute candles and a strict cutoff before the reference selection.
+function makeOutcomeStats(picked, start, n, first, gap) {
+  const tf = +$('tf').value * 60000, cutoff = bars[start].time;
+  const positions = new Map(outcomeBars.map((b, i) => [b.time, i]));
+  const breaks = new Uint32Array(outcomeBars.length);
+  for (let i = 1; i < outcomeBars.length; i++) breaks[i] = breaks[i - 1] + (outcomeBars[i].time - outcomeBars[i - 1].time !== STEP ? 1 : 0);
+  const sample = (candidate, minutes) => {
+    const base = bars[candidate.end], from = base.time + tf, until = from + minutes * 60000;
+    if (until > cutoff || !Number.isFinite(base.close) || base.close <= 0) return null;
+    const baseIndex = positions.get(from - STEP), a = positions.get(from), b = positions.get(until - STEP);
+    if (baseIndex === undefined || a === undefined || b === undefined || b < a || breaks[b] !== breaks[baseIndex] ||
+        Math.abs(outcomeBars[baseIndex].close - base.close) > Math.max(1e-8, Math.abs(base.close) * 1e-8)) return null;
+    const value = (outcomeBars[b].close / base.close - 1) * 100;
+    return Number.isFinite(value) ? { from: bars[candidate.start].time, until, value } : null;
+  };
+  const summarize = (items) => ({ n: items.length, up: items.filter((x) => x.value > 0).length,
+    mean: items.length ? items.reduce((sum, x) => sum + x.value, 0) / items.length : null });
+  return [30, 60, 120, 240].map((minutes) => {
+    const similar = [];
+    // Score order wins when either the matching window or its follow-up overlaps.
+    for (const candidate of picked) {
+      const value = sample(candidate, minutes);
+      if (value && !similar.some((x) => value.from < x.until && x.from < value.until)) similar.push(value);
+    }
+    const all = [];
+    let previousEnd = -Infinity;
+    for (let i = first; i + n - 1 < start; i++) {
+      if (gap[i + n - 1] !== gap[i] || bars[i].time < previousEnd) continue;
+      const value = sample({ start: i, end: i + n - 1 }, minutes);
+      if (value) { all.push(value); previousEnd = value.until; }
+    }
+    return { minutes, similar: summarize(similar), all: summarize(all) };
+  });
+}
+function showOutcomeStats(root, picked, start, n, first, gap) {
+  const section = document.createElement('section');
+  section.className = 'outcomes';
+  const rows = makeOutcomeStats(picked, start, n, first, gap);
+  const text = (s) => s.n ? `${s.up}/${s.n}회 · ${s.mean >= 0 ? '+' : ''}${s.mean.toFixed(2)}%${s.n < 20 ? ' (표본 부족)' : ''}` : '0/0회 · — (표본 부족)';
+  section.innerHTML = `<h3>그 뒤 결과</h3><p class="hint">점수가 좋은 순으로 겹치지 않게 뽑은 상위 ${picked.length}개(차트는 최대 8개)와 같은 과거 기간을 비교합니다. 각 시간별로 원래 구간과 이후 구간을 합쳐서 겹치면 한 번만 셉니다. 전체는 지표의 유사성이나 유효 여부와 관계없이 오래된 순으로 셉니다.</p><p class="hint">구간 마지막 종가 대비 해당 시간 뒤 종가의 변화율입니다. 상승 횟수/유효 표본 수와 평균 변화율을 표시하며, 변동 없음은 상승에 포함하지 않습니다. 기준 구간 시작 이후, 주말 휴장이나 빈 봉이 포함된 이후 구간은 제외합니다. 예측 확률이 아닙니다.</p><div class="outcomes-scroll"><table><thead><tr><th scope="col">이후 시간</th><th scope="col">유사 구간 상승 / 평균</th><th scope="col">전체 상승 / 평균</th></tr></thead><tbody>${rows.map((r) => `<tr><th scope="row">${r.minutes < 60 ? r.minutes + '분' : r.minutes / 60 + '시간'}</th><td>${text(r.similar)}<br><small>${picked.length - r.similar.n}개 제외</small></td><td>${text(r.all)}</td></tr>`).join('')}</tbody></table></div>`;
+  root.append(section);
+}
 async function search(mode = 1) {
   if (!selected || searching) return;
   const [start, end] = selected,
@@ -985,7 +1040,7 @@ async function search(mode = 1) {
     for (const m of matches) {
       if (picked.some((p) => Math.abs(p.start - m.start) < n)) continue;
       picked.push(m);
-      if (picked.length === 8) break;
+      if (picked.length === 30) break;
     }
     const root = $('results');
     root.textContent = '';
@@ -993,7 +1048,8 @@ async function search(mode = 1) {
       root.textContent = '비교할 수 있는 과거 구간이 없습니다. 저장된 과거 데이터를 늘리거나 기준 구간을 변경해 주세요.';
       return;
     }
-    for (let i = 0; i < picked.length; i++) {
+    showOutcomeStats(root, picked, start, n, mode >= 3 ? 0 : priceWarmup, gap);
+    for (let i = 0; i < Math.min(8, picked.length); i++) {
       const m = picked[i],
         el = document.createElement('article');
       el.className = 'result';
