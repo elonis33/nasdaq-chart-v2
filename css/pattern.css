@@ -127,6 +127,12 @@ canvas {
   font-size: 12px;
   color: #62707a;
 }
+.outcomes { border-top: 1px solid #ddd; padding: 12px 0; }
+.outcomes h3 { margin: 0; font-size: 15px; }
+.outcomes-scroll { overflow-x: auto; }
+.outcomes table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.outcomes th, .outcomes td { padding: 8px; text-align: left; border-bottom: 1px solid #e5e1d9; white-space: nowrap; }
+.outcomes th { color: #53606c; }
 @media (max-width: 700px) {
   header {
     align-items: flex-start;
