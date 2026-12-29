@@ -359,3 +359,31 @@ section:hover > .chart-reorder-handle,
   background: var(--tone-input);
   color: var(--tone-text);
 }
+
+/* 폰: js/shell.js가 붙이는 표시. 확보한 높이를 가격과 보조지표에 나눈다. */
+.phone .panel-head {
+  height: 28px;
+}
+.phone .sheet {
+  inset: 28px 0 auto 0;
+  max-height: calc(100% - 28px);
+}
+.phone section {
+  flex-basis: 116px;
+  padding: 0 2px 1px;
+}
+.phone section > h2 {
+  height: 17px;
+}
+.phone .price-card {
+  flex-basis: 264px;
+}
+.phone .trade-flow-card {
+  flex-basis: 226px;
+}
+@media (max-height: 420px) {
+  .phone .price-card {
+    position: static;
+    flex-basis: 220px;
+  }
+}

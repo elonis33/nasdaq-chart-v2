@@ -30,3 +30,6 @@ th,td{padding:5px 12px;text-align:right;border-bottom:1px solid var(--line);whit
 tr.pick td{background:#e8eef4;font-weight:700}
 .legend{display:flex;gap:14px;margin:12px 0 6px;font-size:12px}.legend span:before{content:"";display:inline-block;width:14px;height:3px;margin-right:5px;vertical-align:middle;background:var(--c)}
 @media(max-width:900px){.split{grid-template-columns:1fr}canvas{height:340px}#status{margin-left:0}}
+@media(max-width:760px){body{padding:0 8px 16px}.tabs button{padding:6px 9px}.verdict{margin:6px 0;font-size:12px;line-height:1.4}
+#segment .controls,#play .controls{gap:6px;margin-bottom:6px}#segment label:has(>select),#play label:has(>select){font-size:0;gap:0}#segment label:has(>select)>*,#play label:has(>select)>*{font-size:13px}
+#segment #status,#play #status{width:100%;padding:0}#segment canvas{height:calc(100vh - 350px);min-height:300px}}

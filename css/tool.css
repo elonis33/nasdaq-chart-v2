@@ -41,3 +41,18 @@ button.primary {
 [hidden] {
   display: none !important;
 }
+
+/* 폰: 화면 이름은 위 메뉴에 이미 있으므로 제목과 소개를 숨기고 조작 영역을 줄인다. */
+@media (max-width: 760px) {
+  .in-shell header h1,
+  .in-shell header h1 + p {
+    display: none;
+  }
+  .in-shell header {
+    padding: 4px 8px;
+    min-height: 0;
+  }
+  .in-shell header:not(:has(button, a)) {
+    display: none;
+  }
+}

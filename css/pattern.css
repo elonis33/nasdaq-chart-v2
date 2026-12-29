@@ -280,3 +280,44 @@ canvas {
     height: 170px;
   }
 }
+
+.help summary {
+  cursor: pointer;
+  color: #235f9f;
+  font-size: 13px;
+}
+@media (max-width: 760px) {
+  main {
+    padding-top: 4px;
+  }
+  .card > h2 {
+    margin: 0 0 4px;
+    font-size: 14px;
+  }
+  .card .controls {
+    gap: 6px;
+  }
+  .card .controls button {
+    padding: 6px 9px;
+  }
+  .card .controls label:has(#symbol),
+  .card .controls label:has(#tf) {
+    font-size: 0;
+    flex: 1 1 80px;
+    gap: 0;
+  }
+  .card .controls label:has(#symbol) select,
+  .card .controls label:has(#tf) select {
+    font-size: 13px;
+    padding: 6px;
+  }
+  #status,
+  #emaLegend {
+    width: 100%;
+    margin: 2px 0;
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

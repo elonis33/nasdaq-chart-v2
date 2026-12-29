@@ -360,3 +360,14 @@ main {
     height: 160px;
   }
 }
+
+@media (max-width: 760px) {
+  #panel-tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+  #panel-tabs button {
+    padding: 5px 2px;
+    font-size: 12px;
+  }
+}

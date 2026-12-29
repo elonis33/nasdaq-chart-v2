@@ -12,6 +12,7 @@
 ## 구조
 - `index.html` + `js/shell.js`: 메뉴, 종목·시간봉·지표 선택, 공통 설정, 패널 연동, 백업. 나머지 화면은 iframe으로 필요할 때만 연다.
 - `js/hub.js`: 데이터 허브. 저장 파일 → IndexedDB(`nasdaq-chart-v2`) → 바이낸스 REST 보충 → 웹소켓 1개. 모든 화면이 부모 창의 `Hub`를 함께 쓴다.
+- 폰(760px 이하, 가로로 눕힌 폰 포함)은 `js/shell.js`의 `arrange()`가 맨 위 한 줄과 "더보기"로 바꾼다. 조건은 `css/shell.css`와 같아야 한다. 폰 상단에 줄을 더하지 않는다.
 - `chart.html` + `js/chart.js`: 차트 패널 하나. 전역 `render`/`merge`를 기능 블록이 차례로 감싼다.
 - `pages/*.html` + `js/{predict,pattern,game,history,replay,smi}.js`: 보조 화면. `?source=live|excel`.
 - `pages/lab.html` + `js/{lab-core,strategies,lab}.js`: 자동매매 전략 실험실. 전략 하나는 `js/strategies.js`의 객체 하나다.

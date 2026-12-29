@@ -19,7 +19,7 @@
   const ui = { view: 'chart', source: 'live', symbol: 'QQQUSDT', tfs: [5, 10, 20], ...json('nq2-ui', {}) };
   const saveUi = () => set('nq2-ui', ui);
   const names = { QQQUSDT: '나스닥', SPYUSDT: 'S&P 500' };
-  const narrow = matchMedia('(max-width:760px)');
+  const narrow = matchMedia('(max-width:760px),(max-width:950px) and (max-height:500px)');
 
   function toast(text) { const t = $('toast'); t.textContent = text; t.hidden = false; clearTimeout(toast.timer); toast.timer = setTimeout(() => { t.hidden = true; }, 3500); }
   function press(root, attr, test) { for (const b of root.children) b.setAttribute('aria-pressed', String(test(b.dataset[attr]))); }
@@ -27,6 +27,8 @@
 
   // ---------- 차트 보드 ----------
   const frames = new Map();
+  // 폰에서는 패널 안쪽 여백과 최소 높이도 달라진다(css/chart.css의 .phone).
+  function markPhone(f) { const mark = () => f.contentDocument?.documentElement.classList.toggle('phone', narrow.matches); mark(); f.onload = mark; }
   const visibleFrames = () => [...frames.values()].filter(f => !f.hidden);
   const post = (f, m) => f.contentWindow?.postMessage(m, location.origin === 'null' ? '*' : location.origin);
   const broadcast = (m, except) => { for (const f of frames.values()) if (f !== except) post(f, m); };
@@ -42,14 +44,15 @@
         f.title = `${names[symbol]} ${tf}분`; f.src = `chart.html?symbol=${symbol}&tf=${tf}&source=${source}`; f.dataset.tf = tf;
         frames.set(key, f); $('board').append(f);
       }
-      f.style.order = String(wanted.indexOf(key));
+      f.style.order = String(wanted.indexOf(key)); markPhone(f);
     }
     $('board').style.setProperty('--cols', narrow.matches ? 1 : tfs.length === 1 ? symbols.length : tfs.length);
     press($('symbolSeg'), 'symbol', v => v === ui.symbol); press($('tfSeg'), 'tf', v => (narrow.matches ? tfs[0] === +v : ui.tfs.includes(+v))); press($('sourceSeg'), 'source', v => v === ui.source);
     // 거래량이 필요한 지표는 엑셀 자료에서 고를 수 없다.
     for (const b of $('chips').children) if (['mfi', 'trade-flow'].includes(b.dataset.chart)) b.hidden = ui.source === 'excel';
-    showConnection();
+    $('symbolPick').value = ui.symbol; showConnection();
   }
+  $('symbolPick').onchange = e => { ui.symbol = e.target.value; saveUi(); layout(); };
   $('symbolSeg').onclick = e => { const v = e.target.dataset.symbol; if (v) { ui.symbol = v; saveUi(); layout(); } };
   $('tfSeg').onclick = e => {
     const v = +e.target.dataset.tf; if (!v) return;
@@ -57,7 +60,20 @@
     saveUi(); layout();
   };
   $('sourceSeg').onclick = e => { const v = e.target.dataset.source; if (v && v !== ui.source) { ui.source = v; saveUi(); layout(); if (ui.view !== 'chart') route(); } };
-  narrow.addEventListener('change', layout);
+  // ---------- 폰: 한 줄 메뉴 + 더보기 ----------
+  const top = document.querySelector('.top'), actions = document.querySelector('.actions');
+  function more(open) { $('morePanel').hidden = $('moreBack').hidden = !open; $('more').setAttribute('aria-expanded', String(open)); }
+  function arrange() {
+    more(false);
+    if (narrow.matches) { top.insertBefore($('tfSeg'), $('more')); $('morePanel').append($('sourceSeg'), $('connection'), $('chips'), actions, $('openSettings')); }
+    else { $('chartBar').append($('tfSeg'), $('chips'), actions); $('views').after($('sourceSeg'), $('connection'), $('openSettings')); }
+  }
+  for (const a of $('views').children) $('viewPick').add(new Option(a.textContent, a.hash));
+  $('viewPick').onchange = e => { location.hash = e.target.value; };
+  $('more').onclick = () => more($('morePanel').hidden); $('moreBack').onclick = () => more(false);
+  addEventListener('keydown', e => { if (e.key === 'Escape') more(false); });
+  $('morePanel').addEventListener('click', e => { if (e.target.closest('.actions, #openSettings, #sourceSeg')) more(false); });
+  arrange(); narrow.addEventListener('change', () => { arrange(); layout(); route(); });
 
   // ---------- 다른 화면 ----------
   const pages = { pattern: 'pages/pattern.html', game: 'pages/game.html', history: 'pages/history.html', smi: 'pages/smi.html', predict: 'pages/predict.html', lab: 'pages/lab.html' };
@@ -65,7 +81,8 @@
   function route() {
     const view = location.hash.slice(1); ui.view = pages[view] ? view : 'chart'; saveUi();
     for (const a of $('views').children) { if (a.hash === '#' + ui.view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
-    const chart = ui.view === 'chart'; $('board').hidden = $('chartBar').hidden = !chart; $('page').hidden = chart;
+    const chart = ui.view === 'chart'; $('board').hidden = $('chartBar').hidden = !chart; $('page').hidden = chart; more(false); $('viewPick').value = '#' + ui.view;
+    $('symbolPick').hidden = $('tfSeg').hidden = $('chips').hidden = actions.hidden = !chart;
     $('sourceSeg').hidden = !chart && !sourced.has(ui.view);
     if (chart) { layout(); return; }
     press($('sourceSeg'), 'source', v => v === ui.source);
@@ -80,10 +97,11 @@
   // ---------- 연결 상태 ----------
   function showConnection() {
     const el = $('connection'), usesLive = ui.source === 'live' || (ui.view !== 'chart' && !sourced.has(ui.view));
+    $('more').dataset.level = '';
     if (!usesLive) { el.dataset.level = ''; el.textContent = '저장된 엑셀 데이터'; return; }
     const list = ['QQQUSDT', 'SPYUSDT'].map(s => Hub.status(s)).filter(Boolean), worst = list.find(s => s.level === 'error') || list.find(s => s.level === 'wait') || list[0];
     if (!worst) { el.textContent = '연결 준비 중'; return; }
-    el.dataset.level = worst.level; el.title = worst.text;
+    el.dataset.level = $('more').dataset.level = worst.level; el.title = worst.text;
     el.textContent = worst.level === 'live' ? '실시간 ' + new Date(Math.max(...list.map(s => s.at))).toLocaleTimeString('ko-KR', { hour12: false }) : worst.text;
   }
   Hub.onStatus(showConnection);

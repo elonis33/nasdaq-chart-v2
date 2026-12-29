@@ -481,3 +481,55 @@ main {
     flex-wrap: wrap;
   }
 }
+
+/* 폰에서 게임 중: 점수판 → 차트 → 주문 설정 순서로 두어 차트가 바로 보이게 한다. */
+@media (max-width: 760px) {
+  body:has(#game:not([hidden])) {
+    display: flex;
+    flex-direction: column;
+    padding: 4px 4px calc(100px + env(safe-area-inset-bottom, 0px));
+  }
+  body:has(#game:not([hidden])) header {
+    order: 2;
+  }
+  body:has(#game:not([hidden])) main {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+  #game:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  #game > * {
+    margin: 0;
+  }
+  #game .toolbar,
+  #game #tradeLog {
+    order: 1;
+  }
+  #game .scoreboard {
+    padding: 5px 8px;
+    gap: 2px 8px;
+    font-size: 12px;
+  }
+  #game .scoreboard .actions button {
+    padding: 3px 8px;
+    font-size: 12px;
+  }
+  #game #panelTabs {
+    gap: 3px;
+  }
+  #game #panelTabs button {
+    padding: 4px 2px;
+    min-height: 30px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 760px) {
+  #game .scoreboard > div > span:first-child:not(#progress) {
+    flex: none;
+    white-space: nowrap;
+  }
+}
