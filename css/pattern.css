@@ -181,6 +181,14 @@ canvas {
   border: 1px solid #c9dce9;
   border-radius: 6px;
 }
+.context-window {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 14px;
+}
+.context-window > h1 {
+  margin: 0 0 8px;
+}
 .result .context-chart {
   height: 300px;
   cursor: grab;

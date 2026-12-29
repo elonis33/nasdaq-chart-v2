@@ -2,7 +2,8 @@
 (() => {
   const $ = id => document.getElementById(id);
   const get = k => { try { return localStorage.getItem(k); } catch { return null; } };
-  const set = (k, v) => { try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); } catch {} };
+  let saveFailed = false;
+  const set = (k, v) => { try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); } catch { saveFailed = true; } };
   const json = (k, d) => { try { return JSON.parse(get(k)) ?? d; } catch { return d; } };
   const clamp = (v, min, max) => Math.max(min, Math.min(max, Math.round(Number(v))));
 
@@ -183,6 +184,15 @@
 
   // ---------- 음성 알림 ----------
   $('voice').checked = get('spy-copy-half-hour-voice') === 'true'; $('voice').onchange = e => set('spy-copy-half-hour-voice', String(e.target.checked));
+  $('saveSettings').onclick = () => {
+    saveFailed = false;
+    for (const id of ['visibleBars', 'rightMargin', 'zoomBoundary', 'pastRatio', 'middlePosition', 'middleData']) $(id).dispatchEvent(new Event('change'));
+    set('spy-dashboard-theme-v2', $('theme').value);
+    set('spy-price-chart-mode-common', $('priceMode').value);
+    set('spy-copy-half-hour-voice', String($('voice').checked));
+    for (const [k] of lines) { $('c-' + k).dispatchEvent(new Event('input')); $('w-' + k).dispatchEvent(new Event('change')); }
+    toast(saveFailed ? '설정을 저장하지 못했습니다. 브라우저 저장 공간을 확인해 주세요.' : '설정을 이 브라우저에 저장했습니다.');
+  };
   function speak(text) { if (!window.speechSynthesis) return toast('이 브라우저는 음성을 지원하지 않습니다.'); speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; speechSynthesis.speak(u); }
   $('voiceTest').onclick = () => speak('30분봉 마감 1분 전입니다'); let spoken = '';
   setInterval(() => { if (!$('voice').checked) return; const now = Date.now(), end = Math.ceil(now / 1800000) * 1800000, min = Math.ceil((end - now) / 60000), key = end + ':' + min; if ((min === 1 || min === 2) && key !== spoken) { spoken = key; speak(`30분봉 마감 ${min}분 전입니다`); } }, 5000);

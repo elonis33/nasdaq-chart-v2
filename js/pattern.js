@@ -12,6 +12,23 @@ let raw = [],
   smiSettings = { periods: [100, 200], over: 40, under: -40, match: 99 },
   selected = null,
   viewEnd = 0;
+let contextPopup = null;
+function closeContextPopup() {
+  if (contextPopup && !contextPopup.closed) contextPopup.close();
+  contextPopup = null;
+}
+addEventListener('pagehide', closeContextPopup);
+// The shell keeps inactive iframes alive. Close a popup when its source or view is hidden.
+try {
+  const frame = window.frameElement;
+  if (frame) {
+    const container = frame.parentElement;
+    const observer = new MutationObserver(() => { if (!frame.isConnected || frame.hidden || container?.hidden) closeContextPopup(); });
+    observer.observe(frame, { attributes: true, attributeFilter: ['hidden'] });
+    if (container) observer.observe(container, { attributes: true, attributeFilter: ['hidden'] });
+    addEventListener('unload', () => observer.disconnect(), { once: true });
+  }
+} catch {} // A cross-origin embedding page cannot be inspected.
 const SOURCE = new URLSearchParams(location.search).get('source') === 'excel' ? 'excel' : 'live';
 let loadJob = 0;
 const names = { QQQUSDT: '나스닥', SPYUSDT: 'S&P' },
@@ -648,6 +665,7 @@ function updateSelection(a, b) {
   if (searching) return;
   if (a > b) [a, b] = [b, a];
   if (selected && (selected[0] !== a || selected[1] !== b) && $('results').querySelector('.outcomes, .result')) {
+    closeContextPopup();
     $('resultTitle').textContent = '2. 검색 결과';
     $('results').textContent = '선택 구간이 바뀌었습니다. 다시 검색해 주세요.';
   }
@@ -707,6 +725,7 @@ function drawOverview() {
   if (drag?.active && drag.mode === 'zoom') drawDragBox($('overview'), drag.x, drag.current);
 }
 async function load() {
+  closeContextPopup();
   const button = $('load'),
     symbol = $('symbol').value,
     tf = +$('tf').value;
@@ -848,13 +867,15 @@ function addContext(result, match, n) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'context-toggle';
-  button.textContent = '전후 차트 보기';
-  button.setAttribute('aria-expanded', 'false');
+  button.textContent = '전후 차트 보기 (새 창)';
+  const notice = document.createElement('p');
+  notice.setAttribute('role', 'status');
+  notice.hidden = true;
   const box = document.createElement('div');
   box.className = 'context-panel';
   box.hidden = true;
   box.innerHTML = `<div class="controls"><label>표시 범위<select class="context-scale"><option value="3">선택 구간의 3배</option><option value="6">선택 구간의 6배</option><option value="12">선택 구간의 12배</option><option value="24">선택 구간의 24배</option><option value="48">선택 구간의 48배</option><option value="custom" hidden>직접 확대·축소</option></select></label><button type="button" class="context-center">유사 구간으로 돌아가기</button></div><p class="hint">파란 영역이 유사 구간입니다. PC 왼쪽 드래그: 선택 구간 확대 · 오른쪽 드래그: 축소 · 휠: 시간 이동. 모바일은 오른쪽 드래그로 확대, 왼쪽 드래그로 축소합니다.</p><canvas class="context-chart" aria-label="유사 구간 전후 가격 차트"></canvas><div class="smi-heading">SMI · ${smiSettings.periods.join(' / ')} <span>주황: 기간1 · 검정: 기간2</span></div><canvas class="context-smi" aria-label="유사 구간 전후 SMI 차트"></canvas><div class="smi-heading">SMI 합산</div><canvas class="context-smi context-sum" aria-label="유사 구간 전후 SMI 합산 차트"></canvas><div class="smi-heading">EMA 100 − 200</div><canvas class="context-gap" aria-label="유사 구간 전후 EMA 100과 200의 차이 차트"></canvas><label class="wide">차트 위치<input class="context-slider" type="range" min="0" max="${bars.length - 1}"></label><p class="context-time" aria-live="polite"></p>`;
-  result.append(button, box);
+  result.append(button, notice);
   const chart = box.querySelector('.context-chart'),
     smiChart = box.querySelector('.context-smi'),
     sumChart = box.querySelector('.context-sum'),
@@ -886,10 +907,27 @@ function addContext(result, match, n) {
     label.textContent = `표시: ${fmt(bars[a].time)} ~ ${fmt(bars[b].time)} · ${count.toLocaleString()}봉` + (gaps ? ` · 중간에 시간 공백 ${gaps}곳` : '');
   };
   button.onclick = () => {
-    box.hidden = !box.hidden;
-    button.textContent = box.hidden ? '전후 차트 보기' : '전후 차트 닫기';
-    button.setAttribute('aria-expanded', String(!box.hidden));
-    redraw();
+    const popup = window.open('', '_blank', 'popup,width=1200,height=900');
+    if (!popup) { notice.textContent = '새 창을 열지 못했습니다. 브라우저에서 팝업을 허용한 뒤 다시 눌러 주세요.'; notice.hidden = false; return; }
+    closeContextPopup();
+    contextPopup = popup;
+    notice.hidden = true;
+    const doc = popup.document;
+    doc.title = '유사 구간 전후 차트';
+    doc.documentElement.lang = 'ko';
+    const viewport = doc.createElement('meta'); viewport.name = 'viewport'; viewport.content = 'width=device-width,initial-scale=1'; doc.head.append(viewport);
+    for (const href of ['../css/pattern.css', '../css/tool.css']) {
+      const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = new URL(href, location.href).href; link.onload = redraw; doc.head.append(link);
+    }
+    const main = doc.createElement('main'); main.className = 'result context-window';
+    const heading = doc.createElement('h1'); heading.textContent = '유사 구간 전후 차트';
+    const close = doc.createElement('button'); close.type = 'button'; close.textContent = '닫기'; close.onclick = () => popup.close();
+    box.hidden = false; main.append(heading, close, box); doc.body.append(main);
+    popup.addEventListener('resize', redraw);
+    popup.addEventListener('keydown', (e) => { if (e.key === 'Escape') popup.close(); });
+    popup.addEventListener('pagehide', () => { popup.removeEventListener('resize', redraw); if (contextPopup === popup) contextPopup = null; });
+    popup.requestAnimationFrame(redraw);
+    popup.focus();
   };
   slider.oninput = redraw;
   scale.onchange = () => {
@@ -960,7 +998,6 @@ function addContext(result, match, n) {
       },
       { passive: false },
     );
-  addEventListener('resize', redraw);
 }
 // A result is observed at the selected candle's close. Use exact elapsed time,
 // five-minute candles and a strict cutoff before the reference selection.
@@ -1014,6 +1051,7 @@ async function search(mode = 1) {
     includeGap = mode < 3 && $('compareEmaGap').checked,
     priceWarmup = includeGap ? 200 : warmup;
   if (n < 10 || n > 1000 || !contiguous(start, end) || (mode < 3 && start < priceWarmup) || (mode > 1 && !smiFullValid(start, n))) return;
+  closeContextPopup();
   searching = true;
   $('symbol').disabled = $('tf').disabled = $('load').disabled = $('samplePercent').disabled = true;
   $('search').disabled = $('searchV2').disabled = $('searchV3').disabled = $('searchV4').disabled = $('compareEmaGap').disabled = true;
