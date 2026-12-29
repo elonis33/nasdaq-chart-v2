@@ -54,7 +54,11 @@ button{width:100%;margin-top:8px;padding:14px;border:0;border-radius:8px;backgro
 6. 구간 예측 화면을 PC 폭과 휴대폰 폭으로 캡처한 이미지
 7. 확인하지 못한 항목</textarea><button type="button">4단계 복사</button>
 <h2>5단계: 배포</h2><p>4단계 결과가 "채택"이고 화면이 괜찮을 때만 보냅니다.</p>
-<textarea readonly>$release-site 순서대로 배포해줘. GitHub에 새 커밋이 있으니 내 변경을 먼저 커밋하고 git pull --rebase로 합친 다음 푸시해줘. 충돌이 나거나 GitHub 로그인이 필요하면 멈추고 알려줘. 강제 푸시는 하지 마. 임시 페이지 phone.html도 이번에 삭제해줘. 배포 뒤 https://elonis33.github.io/nasdaq-chart-v2/ 에서 바뀐 내용이 보이는지 확인해줘.</textarea><button type="button">5단계 복사</button>
+<textarea readonly>$release-site 순서대로 배포해줘. GitHub에 새 커밋이 있으니 내 변경을 먼저 커밋하고 git pull --rebase로 합친 다음 푸시해줘. 충돌이 나거나 GitHub 로그인이 필요하면 멈추고 알려줘. 강제 푸시는 하지 마. 배포 뒤 https://elonis33.github.io/nasdaq-chart-v2/ 에서 바뀐 내용이 보이는지 확인해줘.</textarea><button type="button">5단계 복사</button>
+<h2>6단계: 유사 구간 "그 뒤 결과" 통계</h2><p>5단계까지 끝난 뒤, 같은 폴더에서 새 대화를 열고 보냅니다.</p>
+<textarea readonly>유사 구간 검색 결과에 "그 뒤 결과" 통계를 추가해줘. 찾은 구간들의 30분·1시간·2시간·4시간 뒤 상승 횟수와 평균 움직임을, 같은 기간 전체 평균과 나란히 보여줘. 서로 겹치는 구간은 한 번만 세고, 선택한 구간보다 뒤에 있는 자료는 쓰지 마. 20개보다 적으면 "표본 부족"이라고 표시해줘. chart-engineer가 만들고 backtest-auditor가 계산을, qa-tester가 화면을 확인해줘. 커밋과 푸시는 내가 말할 때만 해.</textarea><button type="button">6단계 복사</button>
+<h2>마지막: 임시 페이지 지우기</h2><p>프롬프트를 다 쓴 뒤 보냅니다.</p>
+<textarea readonly style="height:90px">임시 페이지 phone.html을 삭제하고 커밋해서 푸시해줘. 다른 파일은 건드리지 마.</textarea><button type="button">지우기 프롬프트 복사</button>
 <script>
 for (const b of document.querySelectorAll('button')) b.onclick = async () => {
   const t = b.previousElementSibling, label = b.dataset.label ||= b.textContent; let ok = true;
