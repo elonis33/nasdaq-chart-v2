@@ -46,6 +46,8 @@
     }
     $('board').style.setProperty('--cols', narrow.matches ? 1 : tfs.length === 1 ? symbols.length : tfs.length);
     press($('symbolSeg'), 'symbol', v => v === ui.symbol); press($('tfSeg'), 'tf', v => (narrow.matches ? tfs[0] === +v : ui.tfs.includes(+v))); press($('sourceSeg'), 'source', v => v === ui.source);
+    // 거래량이 필요한 지표는 엑셀 자료에서 고를 수 없다.
+    for (const b of $('chips').children) if (['mfi', 'trade-flow'].includes(b.dataset.chart)) b.hidden = ui.source === 'excel';
     showConnection();
   }
   $('symbolSeg').onclick = e => { const v = e.target.dataset.symbol; if (v) { ui.symbol = v; saveUi(); layout(); } };

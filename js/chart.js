@@ -1538,7 +1538,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
 
 // ===== MFI =====
 (() => {
-  if (!embedded) return;
+  if (source === 'excel') return; // 엑셀 자료에는 거래량이 없다
   const box = document.createElement('div');
   box.className = 'dual-settings';
   box.innerHTML =
