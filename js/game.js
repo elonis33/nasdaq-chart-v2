@@ -456,6 +456,7 @@ function drawTimeMarkers(c, b, tf, now, hide, x, top, bottom, w) {
   c.restore();
 }
 function renderChart(canvas, b, kind, ind, config) {
+  if (kind === 'smi' && canvas.dataset.smiMode === 'sum') kind = 'smi-sum';
   const [c, w, h] = pxctx(canvas);
   if (!b.length) return;
   let { start, end } = visibleRange(b, +canvas.dataset.tf),
@@ -485,6 +486,13 @@ function renderChart(canvas, b, kind, ind, config) {
     lo = -100;
     hi = 100;
     series = ind.smi.map((x) => x.slice(start, end));
+  } else if (kind === 'smi-sum') {
+    lo = -200;
+    hi = 200;
+    series = [ind.smi[0].slice(start, end).map((v, i) => {
+      const other = ind.smi[1][start + i];
+      return Number.isFinite(v) && Number.isFinite(other) ? v + other : null;
+    })];
   } else if (kind === 'mfi') {
     lo = 0;
     hi = 100;
@@ -511,6 +519,8 @@ function renderChart(canvas, b, kind, ind, config) {
     ? [-20, -50, -80]
     : kind === 'smi'
       ? [config.over, 0, config.under]
+      : kind === 'smi-sum'
+        ? [200, 100, 0, -100, -200]
       : kind === 'mfi'
         ? [config.mfiOver, 50, config.mfiUnder]
         : kind === 'er'
@@ -611,7 +621,7 @@ function renderChart(canvas, b, kind, ind, config) {
       c.fill();
     }
   }
-  const colors = kind === 'price' ? config.styles.map((v) => v.color) : kind === 'mfi' ? ['#a144c4'] : kind === 'er' ? ['#2587e8'] : ['#f26522', '#222'];
+  const colors = kind === 'price' ? config.styles.map((v) => v.color) : kind === 'mfi' ? ['#a144c4'] : kind === 'smi-sum' ? ['#7952a2'] : kind === 'er' ? ['#2587e8'] : ['#f26522', '#222'];
   if (kind === 'ema-gap') {
     const arr = series[0],
       zero = y(0);
@@ -693,7 +703,7 @@ function renderChart(canvas, b, kind, ind, config) {
       c.moveTo(xx, top);
       c.lineTo(xx, h - bottom);
       c.stroke();
-      if (((kind === 'ema-gap' && !marker.kind) || (kind === 'smi' && marker.kind === 'smi')) && marker.value !== null) {
+      if (((kind === 'ema-gap' && !marker.kind) || (kind === 'smi' && marker.kind === 'smi') || (kind === 'smi-sum' && marker.kind === 'smi-sum')) && marker.value !== null) {
         const value = Number(marker.value);
         if (Number.isFinite(value) && value >= lo && value <= hi) {
           c.beginPath();
@@ -701,7 +711,7 @@ function renderChart(canvas, b, kind, ind, config) {
           c.lineTo(w - right, y(value));
           c.stroke();
           c.setLineDash([]);
-          const label = kind === 'smi' ? 'SMI ' + marker.period + ' · ' + value.toFixed(2) : value.toFixed(Math.abs(hi) < 0.1 ? 3 : 2),
+          const label = kind === 'smi' ? 'SMI ' + marker.period + ' · ' + value.toFixed(2) : kind === 'smi-sum' ? 'SMI 합산 · ' + value.toFixed(2) : value.toFixed(Math.abs(hi) < 0.1 ? 3 : 2),
             labelWidth = c.measureText(label).width + 10,
             labelY = Math.max(top, Math.min(h - bottom - 16, y(value) - 8));
           c.fillStyle = '#244a70';
@@ -772,7 +782,7 @@ function createPanels() {
       panel = document.createElement('section');
     panel.className = 'panel' + (i === activePanel ? ' active' : '');
     panel.dataset.panel = i;
-    panel.innerHTML = `<div class="panel-heading"><h2>${title}</h2><div class="panel-steps"><button type="button" class="panel-step" data-steps="1">다음 봉 · ${tf}분</button><button type="button" class="panel-step" data-steps="5">5봉 · ${tf * 5}분</button></div></div><canvas class="price" data-kind="price" data-symbol="${sym}" data-tf="${tf}" aria-label="${title} 가격"></canvas><h3 class="smi-title">SMI</h3><canvas data-kind="smi" aria-label="SMI"></canvas><h3>EMA 100 − EMA 200</h3><canvas data-kind="ema-gap" aria-label="EMA 100과 EMA 200 차이"></canvas>`;
+    panel.innerHTML = `<div class="panel-heading"><h2>${title}</h2><div class="panel-steps"><button type="button" class="panel-step" data-steps="1">다음 봉 · ${tf}분</button><button type="button" class="panel-step" data-steps="5">5봉 · ${tf * 5}분</button></div></div><canvas class="price" data-kind="price" data-symbol="${sym}" data-tf="${tf}" aria-label="${title} 가격"></canvas><div class="smi-heading"><h3 class="smi-title">SMI</h3><button type="button" class="smi-toggle" aria-pressed="false">SMI 합산 보기</button></div><canvas data-kind="smi" aria-label="SMI"></canvas><h3>EMA 100 − EMA 200</h3><canvas data-kind="ema-gap" aria-label="EMA 100과 EMA 200 차이"></canvas>`;
     root.append(panel);
     panel.addEventListener('pointerdown', () => {
       if (activePanel !== i) setActivePanel(i);
@@ -913,6 +923,16 @@ function createPanels() {
       render();
     });
     const smiCanvas = panel.querySelector('canvas[data-kind="smi"]');
+    panel.querySelector('.smi-toggle').addEventListener('click', (event) => {
+      const sum = smiCanvas.dataset.smiMode !== 'sum';
+      smiCanvas.dataset.smiMode = sum ? 'sum' : 'lines';
+      smiCanvas.setAttribute('aria-label', sum ? 'SMI 합산' : 'SMI 두 선');
+      event.currentTarget.textContent = sum ? 'SMI 두 선 보기' : 'SMI 합산 보기';
+      event.currentTarget.setAttribute('aria-pressed', String(sum));
+      syncIndicatorMarkers(sym, tf, sum ? 'smi' : 'smi-sum', []);
+      syncIndicatorMarkers(sym, tf, sum ? 'smi-sum' : 'smi', JSON.parse(smiCanvas.dataset[sum ? 'smiSumMarkers' : 'smiMarkers'] || '[]'));
+      render();
+    });
     smiCanvas.addEventListener('click', (event) => {
       const data = exposed(sym, tf),
         range = visibleRange(data, tf),
@@ -930,22 +950,24 @@ function createPanels() {
         }
       }
       const config = readChartSettings(sym, tf),
+        sum = smiCanvas.dataset.smiMode === 'sum',
         values = indicators(data, config).smi.map((series) => series[range.start + idx]),
         clicked = 100 - 200 * Math.max(0, Math.min(1, (event.clientY - rect.top - 10) / (rect.height - 28))),
         available = values.map((value, i) => ({ value, i })).filter((x) => Number.isFinite(x.value));
-      if (!available.length) return;
+      if (!available.length || (sum && available.length !== 2)) return;
       available.sort((a, b) => Math.abs(a.value - clicked) - Math.abs(b.value - clicked));
       const chosen = available[0],
         time = String(a[idx].time),
-        markers = JSON.parse(smiCanvas.dataset.smiMarkers || '[]'),
+        key = sum ? 'smiSumMarkers' : 'smiMarkers',
+        markers = JSON.parse(smiCanvas.dataset[key] || '[]'),
         existing = markers.findIndex((m) => m.time === time);
       if (existing >= 0) markers.splice(existing, 1);
       else {
-        markers.push({ time, value: chosen.value, period: config.smiPeriods[chosen.i], kind: 'smi' });
+        markers.push(sum ? { time, value: values[0] + values[1], kind: 'smi-sum' } : { time, value: chosen.value, period: config.smiPeriods[chosen.i], kind: 'smi' });
         if (markers.length > 2) markers.shift();
       }
-      smiCanvas.dataset.smiMarkers = JSON.stringify(markers);
-      syncIndicatorMarkers(sym, tf, 'smi', markers);
+      smiCanvas.dataset[key] = JSON.stringify(markers);
+      syncIndicatorMarkers(sym, tf, sum ? 'smi-sum' : 'smi', markers);
       render();
     });
     const button = document.createElement('button');
@@ -1065,9 +1087,10 @@ function render() {
       config = readChartSettings(sym, tf),
       data = exposed(sym, tf),
       ind = indicators(data, config);
-    panel.querySelector('.smi-title').textContent = 'SMI · ' + config.smiPeriods.join(' / ');
+    const smiCanvas = panel.querySelector('canvas[data-kind="smi"]'), sum = smiCanvas.dataset.smiMode === 'sum';
+    panel.querySelector('.smi-title').textContent = (sum ? 'SMI 합산 · ' : 'SMI · ') + config.smiPeriods.join(' / ');
     const gapMarkers = JSON.parse(panel.querySelector('canvas[data-kind="ema-gap"]').dataset.gapMarkers || '[]'),
-      smiMarkers = JSON.parse(panel.querySelector('canvas[data-kind="smi"]').dataset.smiMarkers || '[]'),
+      smiMarkers = JSON.parse(smiCanvas.dataset[sum ? 'smiSumMarkers' : 'smiMarkers'] || '[]'),
       markers = [...gapMarkers, ...smiMarkers],
       seen = new Set(markers.map((m) => Number(m.time)));
     if (sharedPriceTime !== null && !seen.has(sharedPriceTime)) {

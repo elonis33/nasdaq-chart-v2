@@ -153,6 +153,14 @@ main {
   font-size: 12px;
   margin: 7px 0 2px;
 }
+.smi-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 7px 0 2px;
+}
+.panel .smi-heading h3 { margin: 0; }
+.smi-toggle { font-size: 11px; padding: 3px 7px; }
 .panel canvas {
   display: block;
   width: 100%;
