@@ -2431,6 +2431,13 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
     pointerEvents: 'none',
   });
   document.body.append(lens);
+  let lensEnabled = true;
+  try { lensEnabled = localStorage.getItem('spy-chart-lens-v1') !== 'false'; } catch {}
+  addEventListener('message', e => {
+    if (e.source !== parent || e.data?.type !== 'chart-lens-setting') return;
+    lensEnabled = e.data.enabled;
+    if (!lensEnabled) lens.style.display = 'none';
+  });
   const original = drawPointers,
     targets = [
       pc,
@@ -2444,7 +2451,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
     ].filter(Boolean);
   drawPointers = () => {
     original();
-    if (!pointer || pointer.remote || !targets.includes(pointer.canvas) || !bars.length || drag) {
+    if (!lensEnabled || !pointer || pointer.remote || !targets.includes(pointer.canvas) || !bars.length || drag) {
       lens.style.display = 'none';
       return;
     }

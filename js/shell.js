@@ -182,10 +182,16 @@
   // ---------- CSV ----------
   $('exportCsv').onclick = async () => { let n = 0; for (const f of visibleFrames()) { try { const r = await f.contentWindow.exportDisplayedRawData(true); if (!r.rows) continue; download(r.name, r.csv, 'text/csv;charset=utf-8'); n++; await new Promise(r => setTimeout(r, 400)); } catch (e) { console.error(e); } } toast(n ? `CSV ${n}개를 저장했습니다.` : '저장할 차트가 없습니다. 차트 화면에서 다시 눌러 주세요.'); };
 
-  // ---------- 음성 알림 ----------
-  $('voice').checked = get('spy-copy-half-hour-voice') === 'true'; $('voice').onchange = e => set('spy-copy-half-hour-voice', String(e.target.checked));
+  // ---------- 돋보기와 설정 저장 ----------
+  $('chartLens').checked = get('spy-chart-lens-v1') !== 'false';
+  $('chartLens').onchange = () => {
+    const enabled = $('chartLens').checked;
+    set('spy-chart-lens-v1', String(enabled));
+    broadcast({ type: 'chart-lens-setting', enabled });
+  };
   $('saveSettings').onclick = () => {
     saveFailed = false;
+    $('chartLens').onchange();
     for (const id of ['visibleBars', 'rightMargin', 'zoomBoundary', 'pastRatio', 'middlePosition', 'middleData']) $(id).dispatchEvent(new Event('change'));
     set('spy-dashboard-theme-v2', $('theme').value);
     set('spy-price-chart-mode-common', $('priceMode').value);
@@ -193,6 +199,8 @@
     for (const [k] of lines) { $('c-' + k).dispatchEvent(new Event('input')); $('w-' + k).dispatchEvent(new Event('change')); }
     toast(saveFailed ? '설정을 저장하지 못했습니다. 브라우저 저장 공간을 확인해 주세요.' : '설정을 이 브라우저에 저장했습니다.');
   };
+  // ---------- 음성 알림 ----------
+  $('voice').checked = get('spy-copy-half-hour-voice') === 'true'; $('voice').onchange = e => set('spy-copy-half-hour-voice', String(e.target.checked));
   function speak(text) { if (!window.speechSynthesis) return toast('이 브라우저는 음성을 지원하지 않습니다.'); speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; speechSynthesis.speak(u); }
   $('voiceTest').onclick = () => speak('30분봉 마감 1분 전입니다'); let spoken = '';
   setInterval(() => { if (!$('voice').checked) return; const now = Date.now(), end = Math.ceil(now / 1800000) * 1800000, min = Math.ceil((end - now) / 60000), key = end + ':' + min; if ((min === 1 || min === 2) && key !== spoken) { spoken = key; speak(`30분봉 마감 ${min}분 전입니다`); } }, 5000);
