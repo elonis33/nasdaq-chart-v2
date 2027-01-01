@@ -1130,6 +1130,8 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
   ui.innerHTML =
     '<label>Williams 기간1<input id="dualWp1" type="number" min="2" max="3000" value="100"></label><label>Williams 기간2<input id="dualWp2" type="number" min="2" max="3000" value="200"></label><label>Williams smooth<input id="dualWs" type="number" min="1" max="500" value="9"></label><label>Williams 일치(%)<input id="dualWrMatch" type="number" min="0" max="100" step="0.1" value="99"></label><label>SMI 기간1<input id="dualSp1" type="number" min="2" max="3000" value="100"></label><label>SMI 기간2<input id="dualSp2" type="number" min="2" max="3000" value="200"></label><label>SMI 일치(%)<input id="dualSmiMatch" type="number" min="0" max="100" step="0.1" value="99"></label>';
   $('dualSettings').append(...ui.children);
+  for (const id of ['dualWp1', 'dualWp2', 'dualWs', 'dualWrMatch']) $(id).closest('label').style.display = 'none';
+  wsNode.style.display = 'none';
   const note = document.createElement('div');
   note.className = 'dual-note';
   note.hidden = true;
@@ -1456,7 +1458,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
         'daily_ema_available_bars',
         'visible_in_chart',
       ],
-      rows = [headers.join(',')];
+      rows = [headers.filter((h) => !h.startsWith('williams_')).join(',')];
     const flag = (n, fn) => (Number.isFinite(n) ? fn(n) : null);
     for (let i = 0; i < bars.length; i++) {
       const b = bars[i],
@@ -1517,10 +1519,10 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
           i === bars.length - 1 ? daily?.count : null,
           i >= visible.a && i <= visible.b,
         ];
-      rows.push(fields.map((x) => (x == null || (typeof x === 'number' && !Number.isFinite(x)) ? '' : String(x))).join(','));
+      rows.push(fields.filter((_, column) => !headers[column].startsWith('williams_')).map((x) => (x == null || (typeof x === 'number' && !Number.isFinite(x)) ? '' : String(x))).join(','));
     }
     const csv = '\ufeff' + rows.join('\r\n'),
-      name = symbol + '-' + tf + 'm-williams-smi-' + new Date().toISOString().slice(0, 10) + '.csv';
+      name = symbol + '-' + tf + 'm-smi-' + new Date().toISOString().slice(0, 10) + '.csv';
     if (returnOnly) return { csv, rows: bars.length, name };
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })),
       link = document.createElement('a');
@@ -1538,6 +1540,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
 
 // ===== MFI =====
 (() => {
+  return; // MFI 표시와 경고 기능을 사용하지 않는다.
   if (source === 'excel') return; // 엑셀 자료에는 거래량이 없다
   const box = document.createElement('div');
   box.className = 'dual-settings';
@@ -2285,6 +2288,148 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
   drawTradeFlow();
 })();
 
+// ===== RSI (수정이동평균) =====
+(() => {
+  const section = document.createElement('section');
+  section.className = 'small';
+  section.innerHTML = '<h2>RSI · 14</h2><canvas id="rsiChart" aria-label="RSI 차트"></canvas>';
+  document.getElementById('signedER').closest('section').after(section);
+  const canvas = section.querySelector('canvas');
+  let cachedBars = null, cachedLength = 0, cachedClose = null, cached = [];
+  const previousMerge = merge;
+  merge = (...args) => { cachedBars = null; return previousMerge(...args); };
+  function values() {
+    if (cachedBars === bars && cachedLength === bars.length && cachedClose === bars.at(-1)?.close) return cached;
+    cachedBars = bars; cachedLength = bars.length; cachedClose = bars.at(-1)?.close;
+    cached = Array(bars.length).fill(null);
+    let gain = 0, loss = 0;
+    for (let i = 1; i < bars.length; i++) {
+      const delta = bars[i].close - bars[i - 1].close;
+      if (i <= 14) { gain += Math.max(delta, 0); loss += Math.max(-delta, 0); }
+      else { gain = (gain * 13 + Math.max(delta, 0)) / 14; loss = (loss * 13 + Math.max(-delta, 0)) / 14; }
+      if (i === 14) { gain /= 14; loss /= 14; }
+      if (i >= 14) cached[i] = gain + loss === 0 ? 50 : loss === 0 ? 100 : 100 - 100 / (1 + gain / loss);
+    }
+    return cached;
+  }
+  function draw() {
+    if (section.classList.contains('chart-collapsed') || !bars.length) return;
+    const [c, w, h] = setup(canvas), v = view(), L = chartLeft(canvas), R = chartRight(w, L), T = 14, B = 18;
+    const x = i => L + (w - L - R) * warp(i / Math.max(1, v.b - v.a));
+    const y = z => T + (100 - z) * (h - T - B) / 100;
+    const visible = values().slice(v.a, v.b + 1);
+    c.clearRect(0, 0, w, h); c.fillStyle = '#fff'; c.fillRect(L, T, w - L - R, h - T - B);
+    c.save();
+    c.beginPath(); c.rect(L, T, w - L - R, h - T - B); c.clip();
+    for (let i = 0; i < visible.length; i++) {
+      const value = visible[i];
+      if (!Number.isFinite(value) || (value > 30 && value < 70)) continue;
+      c.fillStyle = value <= 30 ? 'rgba(24,100,225,.22)' : 'rgba(224,38,48,.22)';
+      const left = i ? (x(i - 1) + x(i)) / 2 : L;
+      const right = i + 1 < visible.length ? (x(i) + x(i + 1)) / 2 : w - R;
+      c.fillRect(left, T, Math.max(1, right - left), h - T - B);
+    }
+    c.restore();
+    c.strokeStyle = '#98a3ad'; c.setLineDash([2, 3]);
+    for (const n of [0, 50, 100]) { c.beginPath(); c.moveTo(L, y(n)); c.lineTo(w - R, y(n)); c.stroke(); c.fillStyle = '#37404b'; c.font = '10px system-ui'; c.textAlign = 'right'; c.fillText(String(n), L - 5, y(n) + 3); }
+    c.setLineDash([]);
+    for (const [level, color] of [[70, '#c52231'], [30, '#155bc0']]) {
+      c.strokeStyle = color; c.lineWidth = 1.5; c.beginPath(); c.moveTo(L, y(level)); c.lineTo(w - R, y(level)); c.stroke();
+      c.fillStyle = color; c.font = 'bold 10px system-ui'; c.textAlign = 'right'; c.fillText(String(level), L - 5, y(level) + 3);
+    }
+    line(c, visible, x, y, '#7952a2', 1.8);
+    drawTimeGrid(c, w, h, v, bars.slice(v.a, v.b + 1), x, T, B);
+  }
+  window.__rsiIndicatorData = values;
+  const previous = render;
+  render = () => { previous(); draw(); if (drag?.canvas === canvas) drawSelection(); };
+  for (const targetCanvas of [canvas]) {
+    const canvas = targetCanvas;
+    canvas.tabIndex = 0;
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    canvas.addEventListener(
+      'wheel',
+      (e) => {
+        if (!bars.length || !e.deltaY) return;
+        e.preventDefault();
+        viewEnd = Math.max(viewCount - 1, Math.min(bars.length - 1, viewEnd + (e.deltaY > 0 ? -1 : 1) * Math.max(1, Math.floor(viewCount * 0.25))));
+        render();
+        publishView();
+      },
+      { passive: false },
+    );
+    let start = null;
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!bars.length || (e.button !== 0 && e.button !== 2)) return;
+      e.preventDefault();
+      canvas.setPointerCapture(e.pointerId);
+      start = { id: e.pointerId, x: e.clientX, button: e.button, touch: e.pointerType === 'touch' };
+      drag = { canvas, button: e.button, x: e.clientX, current: e.clientX };
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!bars.length) return;
+      if (start && drag?.canvas === canvas) {
+        drag.current = e.clientX;
+        render();
+        return;
+      }
+      const rect = canvas.getBoundingClientRect(),
+        v = view(),
+        L = chartLeft(canvas),
+        width = Math.max(1, rect.width - L - chartRight(rect.width, L)),
+        index = Math.max(v.a, Math.min(v.b, Math.round(v.a + unwarp((e.clientX - rect.left - L) / width) * (v.b - v.a))));
+      pointer = { canvas, x: e.clientX, y: e.clientY, time: bars[index].time };
+      sendLinkedPointer(true, canvas, e.clientX, e.clientY);
+      drawPointers();
+    });
+    canvas.addEventListener('pointerup', (e) => {
+      if (!start || start.id !== e.pointerId) return;
+      const move = e.clientX - start.x,
+        rect = canvas.getBoundingClientRect(),
+        v = view(),
+        L = chartLeft(canvas),
+        width = Math.max(1, rect.width - L - chartRight(rect.width, L)),
+        index = (x) => Math.max(v.a, Math.min(v.b, Math.round(v.a + unwarp((x - rect.left - L) / width) * (v.b - v.a))));
+      if (Math.abs(move) > 20) {
+        const zoomIn = start.touch ? move > 0 : start.button === 0;
+        if (zoomIn) {
+          const a = index(start.x),
+            b = index(e.clientX);
+          viewCount = Math.max(2, Math.abs(b - a) + 1);
+          viewEnd = Math.max(a, b);
+        } else {
+          const center = index(start.x);
+          viewCount = Math.min(bars.length, Math.ceil(viewCount * 1.8));
+          viewEnd = Math.max(viewCount - 1, Math.min(bars.length - 1, center + Math.floor(viewCount / 2)));
+        }
+      }
+      drag = null;
+      start = null;
+      render();
+      if (Math.abs(move) > 20) publishView();
+    });
+    canvas.addEventListener('pointercancel', () => {
+      start = null;
+      drag = null;
+      render();
+    });
+    canvas.addEventListener('pointerleave', () => {
+      if (start) return;
+      pointer = null;
+      sendLinkedPointer(false);
+      drawPointers();
+    });
+    canvas.addEventListener('keydown', (e) => {
+      if (!bars.length || !['ArrowLeft', 'ArrowRight'].includes(e.key) || e.altKey || e.ctrlKey || e.metaKey) return;
+      e.preventDefault();
+      viewEnd = Math.max(viewCount - 1, Math.min(bars.length - 1, viewEnd + (e.key === 'ArrowLeft' ? -1 : 1)));
+      render();
+      publishView();
+    });
+  }
+
+})();
+
 // ===== 시점 표시선(클릭) =====
 (() => {
   if (!embedded) return;
@@ -2298,6 +2443,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
     document.getElementById('tradeDeltaChart'),
     document.getElementById('tradeCvdChart'),
     document.getElementById('smiSumChart'),
+    document.getElementById('rsiChart'),
   ].filter(Boolean);
   function xForTime(t, v, w, L) {
     if (!bars.length || t < bars[v.a].time || t > bars[v.b].time) return null;
@@ -2448,6 +2594,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
       document.getElementById('tradeDeltaChart'),
       document.getElementById('tradeCvdChart'),
       document.getElementById('smiSumChart'),
+      document.getElementById('rsiChart'),
     ].filter(Boolean);
   drawPointers = () => {
     original();
@@ -2522,7 +2669,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
                   ? [window.__tradeFlowData?.().delta]
                   : target.id === 'tradeCvdChart'
                     ? [window.__tradeFlowData?.().cvd]
-                    : [window.__mfiIndicatorData?.()],
+                    : target.id === 'rsiChart' ? [window.__rsiIndicatorData?.()] : [window.__mfiIndicatorData?.()],
         parts =
           target.id === 'smiSumChart'
             ? [
@@ -2537,7 +2684,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
           mfi = window.__mfiIndicatorSettings?.() || {},
           isWr = target === wc,
           isSmi = target === wrc,
-          isMfi = target.id === 'mfiChart',
+          isMfi = target.id === 'mfiChart' || target.id === 'rsiChart',
           isEr = target.id === 'signedER',
           levels = isWr
             ? [
@@ -2553,9 +2700,9 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
                 ]
               : isMfi
                 ? [
-                    [mfi.mfiOver, '#c52231'],
+                    [target.id === 'rsiChart' ? 70 : mfi.mfiOver, '#c52231'],
                     [50, '#9a8c65'],
-                    [mfi.mfiUnder, '#155bc0'],
+                    [target.id === 'rsiChart' ? 30 : mfi.mfiUnder, '#155bc0'],
                   ]
                 : [[0, '#6c7280']],
           lo = target.id === 'smiSumChart' ? -200 : isWr ? -100 : isSmi ? -100 : isMfi ? 0 : Math.min(0, ...finite),
@@ -2563,6 +2710,18 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
           range = hi - lo || 1,
           y = (z) => top + ((hi - z) * (h - top - bottom)) / range,
           x = (i) => left + (i + 0.5) * step;
+        if (target.id === 'rsiChart') {
+          c.save();
+          c.beginPath(); c.rect(left, top, w - left - right, h - top - bottom); c.clip();
+          const a = parts[0];
+          for (let i = 0; i < a.length; i++) {
+            const value = a[i];
+            if (!Number.isFinite(value) || (value > 30 && value < 70)) continue;
+            c.fillStyle = value <= 30 ? 'rgba(24,100,225,.22)' : 'rgba(224,38,48,.22)';
+            c.fillRect(left + i * step, top, step, h - top - bottom);
+          }
+          c.restore();
+        }
         c.save();
         c.font = '10px system-ui';
         c.textAlign = 'right';
@@ -2632,10 +2791,9 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
   const key = 'spy-dashboard-chart-visibility-v1',
     items = [
       ['price', pc],
-      ['williams', wc],
+      ['rsi', document.getElementById('rsiChart')],
       ['gap', wrc],
       ['ema-gap', document.getElementById('signedER')],
-      ['mfi', document.getElementById('mfiChart')],
     ];
   let hidden = {};
   try {
@@ -2668,7 +2826,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
     button.className = 'chart-visibility-button';
     button.setAttribute(
       'aria-label',
-      { price: '가격', williams: 'Williams', mfi: 'MFI', gap: 'SMI', 'ema-gap': 'EMA 100 − EMA 200' }[name] + ' 차트 숨김 또는 표시',
+      { price: '가격', rsi: 'RSI', gap: 'SMI', 'ema-gap': 'EMA 100 − EMA 200' }[name] + ' 차트 숨김 또는 표시',
     );
     section.prepend(button);
     controls.set(name, { section, button });
@@ -2814,7 +2972,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
 // ===== 차트 순서 =====
 (() => {
   if (!embedded) return;
-  const ids = ['price', 'will', 'wratio', 'smiSumChart', 'signedER', 'mfiChart', 'tradeDeltaChart'].filter((id) => document.getElementById(id)),
+  const ids = ['price', 'wratio', 'smiSumChart', 'signedER', 'rsiChart', 'tradeDeltaChart'].filter((id) => document.getElementById(id)),
     storage = source === 'excel' ? 'spy-williams-card-order-excel-v2' : 'spy-williams-card-order-v1',
     cards = new Map(ids.map((id) => [id, document.getElementById(id)?.closest('section')]).filter(([, section]) => section));
   if (cards.size !== ids.length) return;
@@ -2826,7 +2984,8 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
     const saved = JSON.parse(localStorage.getItem(storage) || 'null');
     if (valid(saved)) order = saved;
     else if (Array.isArray(saved)) {
-      const next = [...saved, ...ids.filter((id) => !saved.includes(id))];
+      const existing = [...new Set(saved.filter((id) => cards.has(id)))];
+      const next = [...existing, ...ids.filter((id) => !existing.includes(id))];
       if (valid(next)) order = next;
     }
   } catch {}
@@ -2865,7 +3024,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
         wratio: 'SMI',
         smiSumChart: 'SMI 합산',
         signedER: 'EMA 100 − EMA 200',
-        mfiChart: 'MFI',
+        rsiChart: 'RSI',
         tradeDeltaChart: '체결 델타·CVD',
       }[id] + ' 차트 순서 이동',
     );
@@ -2920,6 +3079,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
 
 // ===== Williams 일치 알림 =====
 (() => {
+  return; // Williams 알림은 사용하지 않는다.
   if (!embedded) return;
   const section = pc.closest('section');
   section.style.position = 'relative';
@@ -3015,6 +3175,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
 
 // ===== MFI 조건 알림 표시 =====
 (() => {
+  return; // MFI 알림 서버를 구독하지 않는다.
   if (source === 'excel') return;
   const section = pc.closest('section');
   section.style.position = 'relative';

@@ -108,7 +108,7 @@
   Hub.onStatus(showConnection);
 
   // ---------- 지표 표시/숨김 ----------
-  const HIDE = 'spy-dashboard-chart-visibility-v1', charts = [['williams', 'Williams'], ['gap', 'SMI'], ['smi-sum', 'SMI 합산'], ['ema-gap', 'EMA 차이'], ['mfi', 'MFI'], ['trade-flow', '델타·CVD']];
+  const HIDE = 'spy-dashboard-chart-visibility-v1', charts = [['gap', 'SMI'], ['smi-sum', 'SMI 합산'], ['ema-gap', 'EMA 차이'], ['rsi', 'RSI'], ['trade-flow', '델타·CVD']];
   function drawChips() { const h = json(HIDE, {}); for (const b of $('chips').children) b.setAttribute('aria-pressed', String(h[b.dataset.chart] !== true)); }
   for (const [id, label] of charts) { const b = document.createElement('button'); b.type = 'button'; b.dataset.chart = id; b.textContent = label; $('chips').append(b); }
   $('chips').onclick = e => { const chart = e.target.dataset.chart; if (!chart) return; const h = json(HIDE, {}); h[chart] = h[chart] !== true; set(HIDE, h); broadcast({ type: 'linked-chart-visibility', chart, hidden: h[chart] }); drawChips(); };

@@ -188,6 +188,29 @@ function setup(canvas) {
   c.setTransform(d, 0, 0, d, 0, 0);
   return [c, r.width, r.height];
 }
+// 저장 봉이 부족하면 RSI 준비 전 구간을 비워 둔다. 과거 게임 자료의 형식은 변경하지 않는다.
+const rsiCache = new WeakMap();
+function replayRsi(bars) {
+  if (rsiCache.has(bars)) return rsiCache.get(bars);
+  const values = Array(bars.length).fill(null), period = 14;
+  let gain = 0, loss = 0, count = 0;
+  for (let i = 1; i < bars.length; i++) {
+    const change = bars[i].close - bars[i - 1].close;
+    if (!Number.isFinite(change)) { gain = loss = count = 0; continue; }
+    const up = Math.max(change, 0), down = Math.max(-change, 0);
+    if (count < period) {
+      gain += up; loss += down; count++;
+      if (count < period) continue;
+      gain /= period; loss /= period;
+    } else {
+      gain = (gain * (period - 1) + up) / period;
+      loss = (loss * (period - 1) + down) / period;
+    }
+    values[i] = gain === 0 && loss === 0 ? 50 : loss === 0 ? 100 : 100 - 100 / (1 + gain / loss);
+  }
+  rsiCache.set(bars, values);
+  return values;
+}
 function draw(canvas, data, type, sym, tf, at) {
   const [c, w, h] = setup(canvas),
     all = data.bars,
@@ -225,10 +248,10 @@ function draw(canvas, data, type, sym, tf, at) {
     lo = -100;
     hi = 100;
     lines = ind.smi.map((row) => row.slice(a, range.end + 1));
-  } else if (type === 'mfi') {
+  } else if (type === 'rsi') {
     lo = 0;
     hi = 100;
-    lines = [ind.mf.slice(a, range.end + 1)];
+    lines = [replayRsi(data.bars).slice(a, range.end + 1)];
   } else {
     lines = [ind.emaGap.slice(a, range.end + 1)];
     let m = 0.0001;
@@ -243,8 +266,8 @@ function draw(canvas, data, type, sym, tf, at) {
   c.textAlign = 'right';
   for (const v of type === 'smi'
     ? [data.settings?.under ?? -75, 0, data.settings?.over ?? 75]
-    : type === 'mfi'
-      ? [data.settings?.mfiUnder ?? 25, 50, data.settings?.mfiOver ?? 75]
+    : type === 'rsi'
+      ? [30, 50, 70]
       : type === 'gap'
         ? [lo, 0, hi]
         : [lo, hi]) {
@@ -398,7 +421,7 @@ function updateTrades(at) {
     const p = document.createElement('p'),
       saved = t.context?.panels?.find((x) => x.symbol === t.symbol && x.timeframeMinutes === Number($('tf').value)),
       metrics = saved
-        ? ' · 당시 SMI ' + (saved.smi || []).map((v) => number(v)).join(' / ') + ' · EMA 차이 ' + number(saved.ema100Minus200) + ' · MFI ' + number(saved.mfi)
+        ? ' · 당시 SMI ' + (saved.smi || []).map((v) => number(v)).join(' / ') + ' · EMA 차이 ' + number(saved.ema100Minus200)
         : ' · 당시 지표 기록 없음';
     p.textContent = tradeLabel(t) + ' · 수량 ' + number(t.quantity, 4) + ' · 수수료 ' + number(t.fee) + metrics;
     details.append(p);
@@ -442,9 +465,8 @@ function render() {
   $('next-trade').disabled = !events.some((t) => t.time > at);
   const data = currentData();
   $('price-title').textContent = (sym === 'QQQUSDT' ? '나스닥' : '에센피') + ' · ' + tf + '분';
-  $('mfi').hidden = $('mfi-title').hidden = version === 2;
   if (!data) {
-    for (const id of ['price', 'smi', 'gap', 'mfi']) {
+    for (const id of ['price', 'smi', 'gap', 'rsi']) {
       const c = $(id).getContext('2d');
       c.clearRect(0, 0, $(id).width, $(id).height);
     }
@@ -467,7 +489,7 @@ function render() {
   const visible = currentWindow(data);
   $('shown-count').textContent = (visible.end - visible.start + 1).toLocaleString() + '봉';
   $('smi-label').textContent = (data.settings?.smiPeriods || [100, 200]).join(' / ');
-  for (const [id, type] of [['price', 'price'], ['smi', 'smi'], ['gap', 'gap'], ...(version === 1 ? [['mfi', 'mfi']] : [])])
+  for (const [id, type] of [['price', 'price'], ['smi', 'smi'], ['gap', 'gap'], ['rsi', 'rsi']])
     draw($(id), data, type, sym, tf, at);
   updateTrades(at);
 }
@@ -569,7 +591,7 @@ function redrawCharts() {
   const at = timeline[cursor],
     sym = $('symbol').value,
     tf = +$('tf').value;
-  for (const [id, type] of [['price', 'price'], ['smi', 'smi'], ['gap', 'gap'], ...(version === 1 ? [['mfi', 'mfi']] : [])])
+  for (const [id, type] of [['price', 'price'], ['smi', 'smi'], ['gap', 'gap'], ['rsi', 'rsi']])
     draw($(id), data, type, sym, tf, at);
 }
 function showLens(canvas, data, index, event) {
@@ -604,8 +626,8 @@ function showLens(canvas, data, index, event) {
         ? data.ind.smi.map((x) => x.slice(start, end + 1))
         : type === 'gap'
           ? [data.ind.emaGap.slice(start, end + 1)]
-          : type === 'mfi'
-            ? [data.ind.mf.slice(start, end + 1)]
+          : type === 'rsi'
+            ? [replayRsi(data.bars).slice(start, end + 1)]
             : [],
     finite = type === 'price' ? bars.flatMap((b) => [b.low, b.high]) : series.flat().filter(Number.isFinite);
   c.fillStyle = '#fff';
@@ -615,8 +637,8 @@ function showLens(canvas, data, index, event) {
   c.textAlign = 'left';
   c.fillText(fmt(data.bars[index].time) + ' (한국시간)', 5, 13);
   if (finite.length) {
-    let low = type === 'smi' ? -100 : type === 'mfi' ? 0 : Math.min(...finite),
-      high = type === 'smi' || type === 'mfi' ? 100 : Math.max(...finite);
+    let low = type === 'smi' ? -100 : type === 'rsi' ? 0 : Math.min(...finite),
+      high = type === 'smi' || type === 'rsi' ? 100 : Math.max(...finite);
     if (type === 'gap') {
       low = Math.min(0, low);
       high = Math.max(0, high);
@@ -629,8 +651,8 @@ function showLens(canvas, data, index, event) {
       ? [data.settings?.over ?? 75, 0, data.settings?.under ?? -75]
       : type === 'gap'
         ? [0]
-        : type === 'mfi'
-          ? [data.settings?.mfiOver ?? 75, 50, data.settings?.mfiUnder ?? 25]
+        : type === 'rsi'
+          ? [70, 50, 30]
           : []) {
       c.strokeStyle = '#a7b1ba';
       c.setLineDash([3, 3]);
@@ -681,7 +703,7 @@ function chartIndex(data, canvas, clientX, range) {
     point = Math.max(0, Math.min(1, (clientX - rect.left - 44) / Math.max(1, rect.width - 54)));
   return Math.max(range.start, Math.min(range.end, Math.round(range.start + (range.end - range.start) * point)));
 }
-for (const id of ['price', 'smi', 'gap', 'mfi']) {
+for (const id of ['price', 'smi', 'gap', 'rsi']) {
   const canvas = $(id);
   canvas.tabIndex = 0;
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());

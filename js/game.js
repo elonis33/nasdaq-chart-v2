@@ -340,7 +340,16 @@ function computeIndicators(b, config = { periods: [20, 50, 100, 200, 300, 400], 
     for (let j = i - 29; j <= i; j++) total += Math.abs(close[j] - close[j - 1]);
     er[i] = total ? (close[i] - close[i - 30]) / total : 0;
   }
-  return { emas, emaGap, wr, smi, mf, er };
+  const rsi = Array(b.length).fill(null);
+  let gain = 0, loss = 0;
+  for (let i = 1; i < b.length; i++) {
+    const delta = close[i] - close[i - 1];
+    if (i <= 14) { gain += Math.max(delta, 0); loss += Math.max(-delta, 0); }
+    else { gain = (gain * 13 + Math.max(delta, 0)) / 14; loss = (loss * 13 + Math.max(-delta, 0)) / 14; }
+    if (i === 14) { gain /= 14; loss /= 14; }
+    if (i >= 14) rsi[i] = gain + loss === 0 ? 50 : loss === 0 ? 100 : 100 - 100 / (1 + gain / loss);
+  }
+  return { emas, emaGap, wr, smi, mf, er, rsi };
 }
 function pxctx(canvas) {
   const r = canvas.getBoundingClientRect(),
@@ -493,6 +502,10 @@ function renderChart(canvas, b, kind, ind, config) {
       const other = ind.smi[1][start + i];
       return Number.isFinite(v) && Number.isFinite(other) ? v + other : null;
     })];
+  } else if (kind === 'rsi') {
+    lo = 0;
+    hi = 100;
+    series = [ind.rsi.slice(start, end)];
   } else if (kind === 'mfi') {
     lo = 0;
     hi = 100;
@@ -521,6 +534,8 @@ function renderChart(canvas, b, kind, ind, config) {
       ? [config.over, 0, config.under]
       : kind === 'smi-sum'
         ? [200, 100, 0, -100, -200]
+      : kind === 'rsi'
+        ? [70, 50, 30]
       : kind === 'mfi'
         ? [config.mfiOver, 50, config.mfiUnder]
         : kind === 'er'
@@ -528,7 +543,8 @@ function renderChart(canvas, b, kind, ind, config) {
           : kind === 'ema-gap'
             ? [hi, 0, lo]
             : [lo, hi]) {
-    c.strokeStyle = '#e3e6e6';
+    c.strokeStyle = kind === 'rsi' && v === 70 ? '#c52231' : kind === 'rsi' && v === 30 ? '#155bc0' : '#e3e6e6';
+    c.fillStyle = kind === 'rsi' && v === 70 ? '#c52231' : kind === 'rsi' && v === 30 ? '#155bc0' : '#65717b';
     c.beginPath();
     c.moveTo(left, y(v));
     c.lineTo(w - right, y(v));
@@ -546,6 +562,17 @@ function renderChart(canvas, b, kind, ind, config) {
         c.fillStyle = 'rgba(54,145,255,.22)';
         c.fillRect(Math.max(left, (prev + x(i)) / 2), top, Math.max(1, (next - prev) / 2), h - top - bottom);
       }
+    }
+  }
+  if (kind === 'rsi') {
+    // SMI 일치 구간과 같이 해당 봉의 세로 영역 전체에 배경을 표시한다.
+    const vals = series[0];
+    for (let i = 0; i < vals.length; i++) {
+      const value = vals[i];
+      if (!Number.isFinite(value) || (value > 30 && value < 70)) continue;
+      const prev = i ? x(i - 1) : x(i), next = i + 1 < vals.length ? x(i + 1) : x(i);
+      c.fillStyle = value <= 30 ? 'rgba(54,145,255,.22)' : 'rgba(224,38,48,.22)';
+      c.fillRect(Math.max(left, (prev + x(i)) / 2), top, Math.max(1, (next - prev) / 2), h - top - bottom);
     }
   }
   if (kind === 'mfi') {
@@ -621,7 +648,7 @@ function renderChart(canvas, b, kind, ind, config) {
       c.fill();
     }
   }
-  const colors = kind === 'price' ? config.styles.map((v) => v.color) : kind === 'mfi' ? ['#a144c4'] : kind === 'smi-sum' ? ['#7952a2'] : kind === 'er' ? ['#2587e8'] : ['#f26522', '#222'];
+  const colors = kind === 'price' ? config.styles.map((v) => v.color) : kind === 'mfi' ? ['#a144c4'] : kind === 'rsi' ? ['#7952a2'] : kind === 'smi-sum' ? ['#7952a2'] : kind === 'er' ? ['#2587e8'] : ['#f26522', '#222'];
   if (kind === 'ema-gap') {
     const arr = series[0],
       zero = y(0);
@@ -782,7 +809,7 @@ function createPanels() {
       panel = document.createElement('section');
     panel.className = 'panel' + (i === activePanel ? ' active' : '');
     panel.dataset.panel = i;
-    panel.innerHTML = `<div class="panel-heading"><h2>${title}</h2><div class="panel-steps"><button type="button" class="panel-step" data-steps="1">다음 봉 · ${tf}분</button><button type="button" class="panel-step" data-steps="5">5봉 · ${tf * 5}분</button></div></div><canvas class="price" data-kind="price" data-symbol="${sym}" data-tf="${tf}" aria-label="${title} 가격"></canvas><div class="smi-heading"><h3 class="smi-title">SMI</h3><button type="button" class="smi-toggle" aria-pressed="false">SMI 합산 보기</button></div><canvas data-kind="smi" aria-label="SMI"></canvas><h3>EMA 100 − EMA 200</h3><canvas data-kind="ema-gap" aria-label="EMA 100과 EMA 200 차이"></canvas>`;
+    panel.innerHTML = `<div class="panel-heading"><h2>${title}</h2><div class="panel-steps"><button type="button" class="panel-step" data-steps="1">다음 봉 · ${tf}분</button><button type="button" class="panel-step" data-steps="5">5봉 · ${tf * 5}분</button></div></div><canvas class="price" data-kind="price" data-symbol="${sym}" data-tf="${tf}" aria-label="${title} 가격"></canvas><div class="smi-heading"><h3 class="smi-title">SMI</h3><button type="button" class="smi-toggle" aria-pressed="false">SMI 합산 보기</button></div><canvas data-kind="smi" aria-label="SMI"></canvas><h3>RSI · 14</h3><canvas data-kind="rsi" aria-label="RSI 14"></canvas><h3>EMA 100 − EMA 200</h3><canvas data-kind="ema-gap" aria-label="EMA 100과 EMA 200 차이"></canvas>`;
     root.append(panel);
     panel.addEventListener('pointerdown', () => {
       if (activePanel !== i) setActivePanel(i);

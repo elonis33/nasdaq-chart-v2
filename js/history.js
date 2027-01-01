@@ -113,7 +113,7 @@ function detail(item) {
         summary = document.createElement('summary'),
         pre = document.createElement('pre');
       summary.textContent = '지표 보기';
-      pre.textContent = JSON.stringify(t.context, null, 2);
+      pre.textContent = JSON.stringify(t.context, (key, value) => /^(mfi|williams|wr)(?:$|[A-Z_])/i.test(key) ? undefined : value, 2);
       details.append(summary, pre);
       target.append(details);
     }

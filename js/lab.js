@@ -12,7 +12,10 @@
   // ---------- 전략 목록: 기본 전략(파일) + 내 전략(브라우저) ----------
   const mine = () => { const v = load(KEY.mine, []); return Array.isArray(v) ? v.filter(s => !LAB.validate(s)) : []; }, hiddenIds = () => { const v = load(KEY.hidden, []); return Array.isArray(v) ? v : []; };
   const builtin = STRATEGIES.filter(s => { const e = LAB.validate(s); if (e) console.error('전략 오류', s.id, e); return !e; });
-  const all = () => [...builtin.filter(s => !hiddenIds().includes(s.id)), ...mine().filter(s => !builtin.some(b => b.id === s.id))];
+  // 과거에 저장된 전략과 결과는 보존하되 중단된 지표가 필요한 전략은 실행 목록에서 제외한다.
+  const discontinued = new Set(['wr1', 'wr2', 'mfi']);
+  const usesDiscontinued = s => [...(s.entry || []), ...(s.exit || [])].some(c => discontinued.has(c[0]) || discontinued.has(c[2]));
+  const all = () => [...builtin.filter(s => !hiddenIds().includes(s.id)), ...mine().filter(s => !builtin.some(b => b.id === s.id))].filter(s => !usesDiscontinued(s));
   const blocked = s => source === 'excel' && LAB.needsVolume(s), current = () => all().find(s => s.id === $('strategy').value);
   const runs = () => { const v = load(KEY.runs, []); return Array.isArray(v) ? v : []; };
 
@@ -143,7 +146,7 @@
     }));
   }
   function condition(root, c = ['close', '>', 'ema200']) {
-    const row = el('div', undefined, 'cond'), pick = (o, v, label) => { const s = el('select'); s.setAttribute('aria-label', label); for (const [k, t] of o) s.add(new Option(t, k)); s.value = v; row.append(s); return s; }, metrics = Object.entries(METRICS).map(([k, m]) => [k, m.name]), isNum = typeof c[2] === 'number';
+    const row = el('div', undefined, 'cond'), pick = (o, v, label) => { const s = el('select'); s.setAttribute('aria-label', label); for (const [k, t] of o) s.add(new Option(t, k)); s.value = v; row.append(s); return s; }, metrics = Object.entries(METRICS).filter(([k]) => !discontinued.has(k)).map(([k, m]) => [k, m.name]), isNum = typeof c[2] === 'number';
     const l = pick(metrics, c[0], '지표'), op = pick(Object.entries(OPS), c[1], '비교'), r = pick([['number', '숫자'], ...metrics], isNum ? 'number' : c[2], '비교 대상'), n = el('input'); n.type = 'number'; n.step = 'any'; n.value = isNum ? c[2] : 0; n.hidden = !isNum; n.setAttribute('aria-label', '숫자'); r.onchange = () => { n.hidden = r.value !== 'number'; };
     const x = el('button', '빼기'); x.type = 'button'; x.onclick = () => row.remove(); row.append(n, x); row.read = () => [l.value, op.value, r.value === 'number' ? (n.value === '' ? NaN : +n.value) : r.value]; $(root).append(row);
   }
