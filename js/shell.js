@@ -193,6 +193,10 @@
   const readRsiMargin = () => { const n = Number(get(rsiMarginKey)); return Number.isFinite(n) ? Math.max(0, Math.min(19.9, n)) : 0; };
   $('rsiMargin').value = readRsiMargin();
   addEventListener('storage', e => { if (e.key === rsiMarginKey) $('rsiMargin').value = readRsiMargin(); });
+  $('rsiMargin').oninput = () => {
+    const raw = $('rsiMargin').value.trim(), n = Number(raw);
+    if (raw && Number.isFinite(n) && n >= 0 && n <= 19.9) set(rsiMarginKey, String(n));
+  };
   $('rsiMargin').onchange = () => {
     const raw = $('rsiMargin').value.trim(), n = Number(raw);
     const margin = raw && Number.isFinite(n) ? Math.max(0, Math.min(19.9, Math.round(n * 10) / 10)) : 0;
