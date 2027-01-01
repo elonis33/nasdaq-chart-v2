@@ -203,10 +203,17 @@
     $('rsiMargin').value = margin;
     set(rsiMarginKey, String(margin));
   };
+  const rsiSmoothKey = 'spy-rsi-smooth-v1';
+  const readRsiSmooth = () => { const n = Number(get(rsiSmoothKey)); return Number.isInteger(n) && n >= 1 && n <= 50 ? n : 1; };
+  $('rsiSmooth').value = readRsiSmooth();
+  addEventListener('storage', e => { if (e.key === rsiSmoothKey) $('rsiSmooth').value = readRsiSmooth(); });
+  $('rsiSmooth').oninput = () => { const n = Number($('rsiSmooth').value); if (Number.isInteger(n) && n >= 1 && n <= 50) set(rsiSmoothKey, String(n)); };
+  $('rsiSmooth').onchange = () => { const n = Number($('rsiSmooth').value); $('rsiSmooth').value = Number.isFinite(n) ? Math.max(1, Math.min(50, Math.round(n))) : 1; set(rsiSmoothKey, $('rsiSmooth').value); };
   $('saveSettings').onclick = () => {
     saveFailed = false;
     $('chartLens').onchange();
     $('rsiMargin').onchange();
+    $('rsiSmooth').onchange();
     for (const id of ['visibleBars', 'rightMargin', 'zoomBoundary', 'pastRatio', 'middlePosition', 'middleData']) $(id).dispatchEvent(new Event('change'));
     set('spy-dashboard-theme-v2', $('theme').value);
     set('spy-price-chart-mode-common', $('priceMode').value);

@@ -505,7 +505,9 @@ function renderChart(canvas, b, kind, ind, config) {
   } else if (kind === 'rsi') {
     lo = 0;
     hi = 100;
-    series = [ind.rsi.slice(start, end)];
+    const n = Math.max(1, Math.min(50, Number(chartSetting('spy-rsi-smooth-v1')) || 1)), alpha = 2 / (n + 1);
+    let previous = null;
+    series = [ind.rsi.map(v => { if (!Number.isFinite(v)) return null; previous = previous === null ? v : previous + alpha * (v - previous); return previous; }).slice(start, end)];
   } else if (kind === 'mfi') {
     lo = 0;
     hi = 100;
@@ -543,7 +545,8 @@ function renderChart(canvas, b, kind, ind, config) {
           : kind === 'ema-gap'
             ? [hi, 0, lo]
             : [lo, hi]) {
-    c.strokeStyle = kind === 'rsi' && v === 70 ? '#c52231' : kind === 'rsi' && v === 30 ? '#155bc0' : '#e3e6e6';
+    c.strokeStyle = kind === 'smi-sum' && v === 0 ? '#46515e' : kind === 'rsi' && v === 70 ? '#c52231' : kind === 'rsi' && v === 30 ? '#155bc0' : '#e3e6e6';
+    c.lineWidth = kind === 'smi-sum' && v === 0 ? 1.5 : 1;
     c.fillStyle = kind === 'rsi' && v === 70 ? '#c52231' : kind === 'rsi' && v === 30 ? '#155bc0' : '#65717b';
     c.beginPath();
     c.moveTo(left, y(v));
@@ -1554,5 +1557,5 @@ window.addEventListener('focus', () => {
   if (game && !$('game').hidden) render();
 });
 window.addEventListener('storage', e => {
-  if (e.key === 'spy-rsi-margin-v1' && game && !$('game').hidden) render();
+  if ((e.key === 'spy-rsi-margin-v1' || e.key === 'spy-rsi-smooth-v1') && game && !$('game').hidden) render();
 });

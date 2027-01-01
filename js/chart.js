@@ -1375,28 +1375,6 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
     }
     line(c, first, x, y, '#f26522', 1.8);
     line(c, second, x, y, '#151515', 1.6);
-    const recent = (which === 'wr' ? d.wr2 : d.s2).slice(-200).filter(Number.isFinite);
-    if (recent.length) {
-      const extrema =
-        which === 'smi'
-          ? [
-              [Math.max(...recent), '최고값'],
-              [Math.min(...recent), '최저값'],
-            ]
-          : [[Math.max(...recent), '']];
-      c.save();
-      c.strokeStyle = '#7b38b4';
-      c.lineWidth = 1.4;
-      c.setLineDash([5, 3]);
-      for (const [value, label] of extrema) {
-        const yy = y(value);
-        c.beginPath();
-        c.moveTo(L, yy);
-        c.lineTo(w - R, yy);
-        c.stroke();
-      }
-      c.restore();
-    }
     drawTimeGrid(c, w, h, v, bars.slice(v.a, v.b + 1), x, T, B);
   }
   window.exportDisplayedRawData = async function (returnOnly = false) {
@@ -1863,6 +1841,9 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
     c.strokeStyle = '#98a3ad';
     c.setLineDash([2, 3]);
     for (const n of [200, 100, 0, -100, -200]) {
+      c.strokeStyle = n === 0 ? '#46515e' : '#98a3ad';
+      c.lineWidth = n === 0 ? 1.5 : 1;
+      c.setLineDash(n === 0 ? [] : [2, 3]);
       c.beginPath();
       c.moveTo(L, y(n));
       c.lineTo(w - R, y(n));
@@ -1873,6 +1854,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
       c.fillText(String(n), L - 5, y(n) + 3);
     }
     c.setLineDash([]);
+    c.lineWidth = 1;
     line(c, values, x, y, '#7952a2', 1.8);
     drawTimeGrid(c, w, h, v, bars.slice(v.a, v.b + 1), x, T, B);
   }
@@ -2313,12 +2295,18 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
     }
     return cached;
   }
+  function smoothValues() {
+    const raw = values(), n = Number(localStorage.getItem('spy-rsi-smooth-v1')) || 1;
+    const alpha = 2 / (Math.max(1, Math.min(50, n)) + 1);
+    let previous = null;
+    return raw.map(v => { if (!Number.isFinite(v)) return null; previous = previous === null ? v : previous + alpha * (v - previous); return previous; });
+  }
   function draw() {
     if (section.classList.contains('chart-collapsed') || !bars.length) return;
     const [c, w, h] = setup(canvas), v = view(), L = chartLeft(canvas), R = chartRight(w, L), T = 14, B = 18;
     const x = i => L + (w - L - R) * warp(i / Math.max(1, v.b - v.a));
     const y = z => T + (100 - z) * (h - T - B) / 100;
-    const visible = values().slice(v.a, v.b + 1), m = margin();
+    const visible = smoothValues().slice(v.a, v.b + 1), m = margin();
     c.clearRect(0, 0, w, h); c.fillStyle = '#fff'; c.fillRect(L, T, w - L - R, h - T - B);
     c.save();
     c.beginPath(); c.rect(L, T, w - L - R, h - T - B); c.clip();
@@ -2342,8 +2330,9 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
     drawTimeGrid(c, w, h, v, bars.slice(v.a, v.b + 1), x, T, B);
   }
   window.__rsiIndicatorData = values;
+  window.__rsiSmoothData = smoothValues;
   window.__rsiMargin = margin;
-  addEventListener('storage', e => { if (e.key === 'spy-rsi-margin-v1') render(); });
+  addEventListener('storage', e => { if (e.key === 'spy-rsi-margin-v1' || e.key === 'spy-rsi-smooth-v1') render(); });
   const previous = render;
   render = () => { previous(); draw(); if (drag?.canvas === canvas) drawSelection(); };
   for (const targetCanvas of [canvas]) {
@@ -2672,7 +2661,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
                   ? [window.__tradeFlowData?.().delta]
                   : target.id === 'tradeCvdChart'
                     ? [window.__tradeFlowData?.().cvd]
-                    : target.id === 'rsiChart' ? [window.__rsiIndicatorData?.()] : [window.__mfiIndicatorData?.()],
+                    : target.id === 'rsiChart' ? [window.__rsiSmoothData?.()] : [window.__mfiIndicatorData?.()],
         parts =
           target.id === 'smiSumChart'
             ? [
@@ -2759,7 +2748,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
               c.lineTo(x(j), y(a[j]));
               c.stroke();
             }
-          } else line(c, a, x, y, target.id === 'mfiChart' || target.id === 'smiSumChart' ? '#b453d5' : i ? '#151515' : '#f26522', 1.5);
+          } else line(c, target.id === 'rsiChart' ? (window.__rsiSmoothData?.().slice(start, start + subset.length) || a) : a, x, y, target.id === 'rsiChart' ? '#7952a2' : target.id === 'mfiChart' || target.id === 'smiSumChart' ? '#b453d5' : i ? '#151515' : '#f26522', 1.5);
         });
         c.restore();
         const selectedValues = parts.map((a) => a[selected - start]).filter(Number.isFinite);
