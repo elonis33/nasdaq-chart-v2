@@ -189,9 +189,20 @@
     set('spy-chart-lens-v1', String(enabled));
     broadcast({ type: 'chart-lens-setting', enabled });
   };
+  const rsiMarginKey = 'spy-rsi-margin-v1';
+  const readRsiMargin = () => { const n = Number(get(rsiMarginKey)); return Number.isFinite(n) ? Math.max(0, Math.min(19.9, n)) : 0; };
+  $('rsiMargin').value = readRsiMargin();
+  addEventListener('storage', e => { if (e.key === rsiMarginKey) $('rsiMargin').value = readRsiMargin(); });
+  $('rsiMargin').onchange = () => {
+    const raw = $('rsiMargin').value.trim(), n = Number(raw);
+    const margin = raw && Number.isFinite(n) ? Math.max(0, Math.min(19.9, Math.round(n * 10) / 10)) : 0;
+    $('rsiMargin').value = margin;
+    set(rsiMarginKey, String(margin));
+  };
   $('saveSettings').onclick = () => {
     saveFailed = false;
     $('chartLens').onchange();
+    $('rsiMargin').onchange();
     for (const id of ['visibleBars', 'rightMargin', 'zoomBoundary', 'pastRatio', 'middlePosition', 'middleData']) $(id).dispatchEvent(new Event('change'));
     set('spy-dashboard-theme-v2', $('theme').value);
     set('spy-price-chart-mode-common', $('priceMode').value);

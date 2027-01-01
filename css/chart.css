@@ -155,6 +155,10 @@ section canvas {
   touch-action: pan-y;
   cursor: crosshair;
 }
+
+#signedER {
+  background: #fff;
+}
 section.chart-collapsed {
   display: none;
 }

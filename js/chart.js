@@ -2290,6 +2290,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
 
 // ===== RSI (수정이동평균) =====
 (() => {
+  const margin = () => { try { const n = Number(localStorage.getItem('spy-rsi-margin-v1')); return Number.isFinite(n) ? Math.max(0, Math.min(19.9, n)) : 0; } catch { return 0; } };
   const section = document.createElement('section');
   section.className = 'small';
   section.innerHTML = '<h2>RSI · 14</h2><canvas id="rsiChart" aria-label="RSI 차트"></canvas>';
@@ -2317,14 +2318,14 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
     const [c, w, h] = setup(canvas), v = view(), L = chartLeft(canvas), R = chartRight(w, L), T = 14, B = 18;
     const x = i => L + (w - L - R) * warp(i / Math.max(1, v.b - v.a));
     const y = z => T + (100 - z) * (h - T - B) / 100;
-    const visible = values().slice(v.a, v.b + 1);
+    const visible = values().slice(v.a, v.b + 1), m = margin();
     c.clearRect(0, 0, w, h); c.fillStyle = '#fff'; c.fillRect(L, T, w - L - R, h - T - B);
     c.save();
     c.beginPath(); c.rect(L, T, w - L - R, h - T - B); c.clip();
     for (let i = 0; i < visible.length; i++) {
       const value = visible[i];
-      if (!Number.isFinite(value) || (value > 30 && value < 70)) continue;
-      c.fillStyle = value <= 30 ? 'rgba(24,100,225,.22)' : 'rgba(224,38,48,.22)';
+      if (!Number.isFinite(value) || (value > 30 + m && value < 70 - m)) continue;
+      c.fillStyle = value <= 30 + m ? 'rgba(24,100,225,.22)' : 'rgba(224,38,48,.22)';
       const left = i ? (x(i - 1) + x(i)) / 2 : L;
       const right = i + 1 < visible.length ? (x(i) + x(i + 1)) / 2 : w - R;
       c.fillRect(left, T, Math.max(1, right - left), h - T - B);
@@ -2341,6 +2342,8 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
     drawTimeGrid(c, w, h, v, bars.slice(v.a, v.b + 1), x, T, B);
   }
   window.__rsiIndicatorData = values;
+  window.__rsiMargin = margin;
+  addEventListener('storage', e => { if (e.key === 'spy-rsi-margin-v1') render(); });
   const previous = render;
   render = () => { previous(); draw(); if (drag?.canvas === canvas) drawSelection(); };
   for (const targetCanvas of [canvas]) {
@@ -2713,11 +2716,11 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
         if (target.id === 'rsiChart') {
           c.save();
           c.beginPath(); c.rect(left, top, w - left - right, h - top - bottom); c.clip();
-          const a = parts[0];
+          const a = parts[0], margin = window.__rsiMargin?.() || 0;
           for (let i = 0; i < a.length; i++) {
             const value = a[i];
-            if (!Number.isFinite(value) || (value > 30 && value < 70)) continue;
-            c.fillStyle = value <= 30 ? 'rgba(24,100,225,.22)' : 'rgba(224,38,48,.22)';
+            if (!Number.isFinite(value) || (value > 30 + margin && value < 70 - margin)) continue;
+            c.fillStyle = value <= 30 + margin ? 'rgba(24,100,225,.22)' : 'rgba(224,38,48,.22)';
             c.fillRect(left + i * step, top, step, h - top - bottom);
           }
           c.restore();

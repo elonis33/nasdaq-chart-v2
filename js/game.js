@@ -566,12 +566,13 @@ function renderChart(canvas, b, kind, ind, config) {
   }
   if (kind === 'rsi') {
     // SMI 일치 구간과 같이 해당 봉의 세로 영역 전체에 배경을 표시한다.
-    const vals = series[0];
+    const vals = series[0], rawMargin = Number(chartSetting('spy-rsi-margin-v1')),
+      margin = Number.isFinite(rawMargin) ? Math.max(0, Math.min(19.9, rawMargin)) : 0;
     for (let i = 0; i < vals.length; i++) {
       const value = vals[i];
-      if (!Number.isFinite(value) || (value > 30 && value < 70)) continue;
+      if (!Number.isFinite(value) || (value > 30 + margin && value < 70 - margin)) continue;
       const prev = i ? x(i - 1) : x(i), next = i + 1 < vals.length ? x(i + 1) : x(i);
-      c.fillStyle = value <= 30 ? 'rgba(54,145,255,.22)' : 'rgba(224,38,48,.22)';
+      c.fillStyle = value <= 30 + margin ? 'rgba(54,145,255,.22)' : 'rgba(224,38,48,.22)';
       c.fillRect(Math.max(left, (prev + x(i)) / 2), top, Math.max(1, (next - prev) / 2), h - top - bottom);
     }
   }
@@ -1551,4 +1552,7 @@ function applyBaseDisplaySettings() {
 applyBaseDisplaySettings();
 window.addEventListener('focus', () => {
   if (game && !$('game').hidden) render();
+});
+window.addEventListener('storage', e => {
+  if (e.key === 'spy-rsi-margin-v1' && game && !$('game').hidden) render();
 });
