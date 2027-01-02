@@ -3274,6 +3274,122 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
   setInterval(update, 1000);
 })();
 
+// ===== 분기 만기 롤 세로선 (엑셀 NQ·ES) =====
+// 엑셀 NQ·ES 연속 자료는 분기 만기 주간 월요일 개장 봉부터 다음 계약으로 바뀐다(2025~2026년 자료에서 확인).
+// 그 자리에만 가는 점선을 긋고, 맨 아래 시간축에 아주 작게 ROLL 이라고 적는다.
+(() => {
+  if (source !== 'excel') return;
+  const ROLL_KEY = 'spy-excel-roll-mark-v1',
+    ROLL_DATES = [
+      '2025-03-17',
+      '2025-06-16',
+      '2025-09-15',
+      '2025-12-15',
+      '2026-03-16',
+      '2026-06-15',
+      '2026-09-14',
+      '2026-12-14',
+      '2027-03-15',
+      '2027-06-14',
+      '2027-09-13',
+      '2027-12-13',
+    ],
+    rolls = ROLL_DATES.map((d) => Date.parse(d + 'T00:00:00+09:00'));
+  let enabled = true;
+  try {
+    enabled = localStorage.getItem(ROLL_KEY) !== '0';
+  } catch {}
+  // 롤 날의 첫 봉(개장 봉) 위치. 그 날 자료가 없으면 건너뛴다.
+  function rollBars() {
+    const out = [];
+    for (const t of rolls) {
+      let l = 0,
+        r = bars.length;
+      while (l < r) {
+        const m = (l + r) >> 1;
+        if (bars[m].time < t) l = m + 1;
+        else r = m;
+      }
+      if (l < bars.length && bars[l].time - t < 12 * 3600000) out.push(l);
+    }
+    return out;
+  }
+  function drawRollMarks() {
+    if (!enabled || !bars.length) return;
+    const rect = pc.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const v = view(),
+      hits = rollBars().filter((i) => i >= v.a && i <= v.b);
+    if (!hits.length) return;
+    const [c, w, h] = setup(pc),
+      L = chartLeft(),
+      R = chartRight(w, L),
+      T = 14,
+      B = 30;
+    c.save();
+    c.lineWidth = 1;
+    c.strokeStyle = 'rgba(104,112,120,.42)';
+    for (const i of hits) {
+      const x = L + (w - L - R) * warp(slotQ(i - v.a, v));
+      c.setLineDash([3, 4]);
+      c.beginPath();
+      c.moveTo(x, T);
+      c.lineTo(x, h - B);
+      c.stroke();
+      c.setLineDash([]);
+      c.strokeStyle = 'rgba(104,112,120,.55)';
+      c.beginPath();
+      c.moveTo(x, h - B);
+      c.lineTo(x, h - B + 3);
+      c.stroke();
+      // 맨 아래 시간축에만 작은 ROLL 표시(그 자리에 겹치는 시간 글자는 가린다).
+      c.clearRect(x - 12, h - 14, 24, 13);
+      c.font = 'bold 8px system-ui';
+      c.textAlign = 'center';
+      c.textBaseline = 'bottom';
+      c.fillStyle = 'rgba(84,92,100,.9)';
+      c.fillText('ROLL', x, h - 1);
+      c.strokeStyle = 'rgba(104,112,120,.42)';
+      c.textBaseline = 'alphabetic';
+    }
+    c.restore();
+  }
+  const previousRollRender = render;
+  render = () => {
+    previousRollRender();
+    drawRollMarks();
+  };
+  // ⚙ 설정 시트에서 표시 여부를 바꾼다(이 브라우저의 모든 차트에 적용).
+  const sheet = $('settingsSheet');
+  if (sheet) {
+    const head = document.createElement('h3'),
+      label = document.createElement('label'),
+      box = document.createElement('input');
+    head.textContent = '분기 만기 롤';
+    label.className = 'roll-setting';
+    box.type = 'checkbox';
+    box.id = 'rollMark';
+    box.checked = enabled;
+    label.append(box, ' 엑셀 NQ·ES 차트에 분기 롤 세로선 표시');
+    sheet.append(head, label);
+    box.addEventListener('change', () => {
+      enabled = box.checked;
+      try {
+        localStorage.setItem(ROLL_KEY, enabled ? '1' : '0');
+      } catch {}
+      render();
+    });
+    addEventListener('storage', (e) => {
+      if (e.key !== ROLL_KEY) return;
+      try {
+        enabled = localStorage.getItem(ROLL_KEY) !== '0';
+      } catch {}
+      box.checked = enabled;
+      render();
+    });
+  }
+})();
+
 // ===== 시작 =====
 // 한 화면 갱신당 한 번만 그린다. 숨겨진 패널은 다시 보일 때 그린다.
 (() => {

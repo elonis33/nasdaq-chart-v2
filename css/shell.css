@@ -393,3 +393,9 @@ button:hover {
     border-radius: 0;
   }
 }
+
+/* 설정 > 백업 상태 줄: 백업할 때가 되면 눈에 띄게 */
+#drawer [data-backup-status][data-due='1'] {
+  color: #96560a;
+  font-weight: 600;
+}

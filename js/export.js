@@ -59,5 +59,7 @@ window.SimulationExport = {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
+    // 게임 기록을 파일로 내보냈으니 백업 알림을 바로 지운다.
+    window.BackupReminder?.markBackedUp?.();
   },
 };

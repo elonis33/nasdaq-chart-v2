@@ -152,7 +152,7 @@
   $('latest').onclick = () => broadcast({ type: 'go-latest' });
   $('refresh').onclick = () => { Hub.refresh(); toast('최신 데이터를 다시 받습니다.'); };
 
-  const drawer = open => { $('drawer').hidden = !open; $('openSettings').setAttribute('aria-expanded', String(open)); if (open) $('closeSettings').focus(); else $('openSettings').focus(); };
+  const drawer = open => { $('drawer').hidden = !open; $('openSettings').setAttribute('aria-expanded', String(open)); if (open) { window.BackupReminder?.refresh(); $('closeSettings').focus(); } else $('openSettings').focus(); };
   $('openSettings').onclick = () => drawer($('drawer').hidden); $('closeSettings').onclick = () => drawer(false);
   addEventListener('keydown', e => { if (e.key === 'Escape' && !$('drawer').hidden) drawer(false); });
 
@@ -228,8 +228,9 @@
   setInterval(() => { if (!$('voice').checked) return; const now = Date.now(), end = Math.ceil(now / 1800000) * 1800000, min = Math.ceil((end - now) / 60000), key = end + ':' + min; if ((min === 1 || min === 2) && key !== spoken) { spoken = key; speak(`30분봉 마감 ${min}분 전입니다`); } }, 5000);
 
   // ---------- 백업 ----------
-  const backupKey = k => /^(spy-(?!history-incomplete)|dual-wr-smi-(?!binance-backoff)|smi-slider-|trade-simulation-|nq2-)/.test(k), histories = ['trade-simulation-v1-history', 'trade-simulation-excel-v2-history'];
-  $('backup').onclick = () => { const settings = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (backupKey(k)) settings[k] = localStorage.getItem(k); } download('차트-백업-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify({ format: 'nasdaq-chart-backup', version: 2, settings }, null, 1), 'application/json'); };
+  // 백업 파일의 내용과 저장 규칙은 js/backup-reminder.js 한 곳에서 만든다(알림의 '지금 백업' 버튼과 같은 파일).
+  const backupKey = k => window.BackupReminder.isBackupKey(k), histories = ['trade-simulation-v1-history', 'trade-simulation-excel-v2-history'];
+  $('backup').onclick = () => { window.BackupReminder.downloadBackup(); toast('백업 파일을 저장했습니다.'); };
   $('restore').onclick = () => $('restoreFile').click();
   $('restoreFile').onchange = async e => {
     const file = e.target.files[0]; e.target.value = ''; if (!file) return;
@@ -241,6 +242,7 @@
         if (!histories.includes(k)) { localStorage.setItem(k, v); continue; }
         const merged = new Map([...json(k, []), ...JSON.parse(v)].map(r => [(r.startedAt || '') + ':' + r.start + ':' + r.cursorTime, r])); localStorage.setItem(k, JSON.stringify([...merged.values()].slice(-100)));
       }
+      window.BackupReminder?.markBackedUp();
       location.reload();
     } catch (err) { toast('불러오지 못했습니다: ' + err.message); }
   };

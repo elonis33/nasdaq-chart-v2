@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>SPY · QQQ 매매 시뮬레이션</title>
-    <link rel="stylesheet" href="../css/game.css" />
+    <link rel="stylesheet" href="../css/game.css?v=202701022105" />
     <link rel="stylesheet" href="../css/tool.css" />
   </head>
   <body>
@@ -16,6 +16,7 @@
       <div class="header-actions"><button id="helpBtn">게임 안내</button></div>
     </header>
     <main>
+      <div id="backupNotice" class="backup-notice" role="status" hidden></div>
       <section id="setup" class="card setup">
         <h2>새 게임</h2>
         <div class="setup-grid">
@@ -80,6 +81,19 @@
       </section>
     </main>
     <div id="controls" class="controls" hidden>
+      <div class="reason-bar">
+        <label for="reasonTag">이유</label>
+        <select id="reasonTag" aria-label="진입 이유 태그">
+          <option value="">선택 안 함</option>
+          <option value="추세 돌파">추세 돌파</option>
+          <option value="눌림목">눌림목</option>
+          <option value="과매수/과매도">과매수/과매도</option>
+          <option value="SMI/Williams 일치">SMI/Williams 일치</option>
+          <option value="뉴스/시간대">뉴스/시간대</option>
+          <option value="감/연습">감/연습</option>
+        </select>
+        <input id="reasonMemo" type="text" maxlength="80" placeholder="한 줄 메모 (선택 · 진입/청산)" aria-label="거래 한 줄 메모" autocomplete="off" />
+      </div>
       <div class="trade-buttons">
         <button id="long" class="long">매수</button><button id="short" class="short">매도</button><button id="close">청산</button>
       </div>
@@ -90,7 +104,8 @@
       <div id="message" role="status"></div>
     </div>
     <script src="../js/hub.js?v=202701021124"></script>
-    <script src="../js/export.js"></script>
-    <script src="../js/game.js"></script>
+    <script src="../js/backup-reminder.js?v=202701022105"></script>
+    <script src="../js/export.js?v=202701022105"></script>
+    <script src="../js/game.js?v=202701022105"></script>
   </body>
 </html>

@@ -391,3 +391,16 @@ section:hover > .chart-reorder-handle,
     flex-basis: 220px;
   }
 }
+
+/* ⚙ 설정: 분기 만기 롤 세로선 표시 */
+.sheet .roll-setting {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--tone-muted);
+}
+.sheet .roll-setting input {
+  width: auto;
+  accent-color: #235f9f;
+}

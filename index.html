@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>나스닥 차트 모니터 ver2</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M9 5v22M23 5v22' stroke='%23444' stroke-width='2'/%3E%3Cpath fill='%23d52b36' d='M5 10h8v12H5z'/%3E%3Cpath fill='%232864d7' d='M19 8h8v10h-8z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/shell.css">
+<link rel="stylesheet" href="css/shell.css?v=202701022105">
 </head>
 <body>
 <header class="top">
@@ -46,8 +46,8 @@
   <section><h3>선 색과 굵기</h3><p>굵기 0은 숨김입니다. 기간은 각 차트의 ⚙에서 바꿉니다.</p><div id="lineStyles"></div></section>
   <section><h3>음성 알림</h3><label class="row">30분봉 마감 2분·1분 전<input id="voice" type="checkbox"></label><button type="button" id="voiceTest">소리 확인</button></section>
   <section><h3>데이터</h3><div class="stack-buttons"><button type="button" id="refresh">최신 데이터 다시 받기</button><button type="button" id="exportCsv">보이는 차트 CSV 저장</button></div></section>
-  <section><h3>백업 (다른 PC로 옮기기)</h3><p>차트 설정과 매매 게임 기록을 파일 하나로 저장합니다. 기존 페이지의 설정 파일도 불러올 수 있습니다.</p><div class="stack-buttons"><button type="button" id="backup">백업 파일 저장</button><button type="button" id="restore">백업 불러오기</button><input id="restoreFile" type="file" accept=".json,application/json" hidden></div></section>
+  <section><h3>백업 (다른 PC로 옮기기)</h3><p>차트 설정과 매매 게임 기록을 파일 하나로 저장합니다. 기존 페이지의 설정 파일도 불러올 수 있습니다.</p><p class="hint" data-backup-status></p><div class="stack-buttons"><button type="button" id="backup">백업 파일 저장</button><button type="button" id="restore">백업 불러오기</button><input id="restoreFile" type="file" accept=".json,application/json" hidden></div></section>
 </aside>
 <div id="toast" role="status" hidden></div>
-<script src="js/hub.js?v=202701021124"></script><script src="js/shell.js"></script>
+<script src="js/hub.js?v=202701021124"></script><script src="js/backup-reminder.js?v=202701022105"></script><script src="js/shell.js?v=202701022105"></script>
 </body></html>

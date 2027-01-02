@@ -145,3 +145,81 @@ summary {
     z-index: 2;
   }
 }
+
+/* 진입 이유·메모와 이유별 승률, 게임 기록 백업 알림 */
+.reason-stats {
+  margin: 10px 0 14px;
+  padding: 10px 12px;
+  border: 1px solid #e0d9c8;
+  border-radius: 6px;
+  background: #fbf7ec;
+}
+.reason-stats h2 {
+  font-size: 14px;
+  margin: 0 0 8px;
+}
+.reason-table {
+  width: auto;
+  min-width: min(100%, 520px);
+}
+.reason-table th,
+.reason-table td {
+  padding: 5px 10px 5px 0;
+}
+.small-sample {
+  color: #a35c00;
+  font-size: 11px;
+  font-weight: 600;
+}
+.reason-cell {
+  white-space: normal;
+  min-width: 90px;
+  max-width: 280px;
+  word-break: break-word;
+  color: #56616b;
+}
+.reason-tags {
+  font-weight: 600;
+  color: #263442;
+}
+.reason-memo {
+  font-size: 11px;
+  color: #65717b;
+}
+.backup-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 10px 0;
+  padding: 8px 10px;
+  border: 1px solid #e0c27c;
+  border-radius: 6px;
+  background: #fff6df;
+  color: #4c3d16;
+  font-size: 13px;
+}
+.backup-notice-text {
+  flex: 1 1 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.backup-notice-text span {
+  font-size: 12px;
+  color: #6a5830;
+}
+.backup-notice-actions {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+.backup-notice-actions button {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.backup-notice-actions .backup-now {
+  background: #235f9f;
+  border-color: #235f9f;
+  color: #fff;
+}

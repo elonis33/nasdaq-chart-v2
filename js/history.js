@@ -33,6 +33,104 @@ function cell(row, value, cls) {
   row.append(td);
   return td;
 }
+// 거래 기록에 남긴 진입 이유·메모를 한 줄 글자로 만든다.
+function reasonText(t) {
+  const parts = [];
+  if (t.reason) parts.push(t.reason);
+  if (t.memo) parts.push(t.memo);
+  if (t.exitMemo) parts.push('청산: ' + t.exitMemo);
+  return parts.join(' · ');
+}
+function recordReasonCell(row, record) {
+  const td = document.createElement('td'),
+    trades = Array.isArray(record.trades) ? record.trades : [],
+    closed = trades.filter((t) => t.action === '청산'),
+    counted = new Map(),
+    memos = [];
+  td.className = 'reason-cell';
+  for (const t of closed.length ? closed : trades) if (t.reason) counted.set(t.reason, (counted.get(t.reason) || 0) + 1);
+  for (const t of trades) for (const m of [t.memo, t.exitMemo]) if (m && !memos.includes(m)) memos.push(m);
+  const tags = [...counted].map(([tag, n]) => (n > 1 ? `${tag} ×${n}` : tag));
+  if (!tags.length && !memos.length) td.textContent = '—';
+  else {
+    if (tags.length) {
+      const line = document.createElement('div');
+      line.className = 'reason-tags';
+      line.textContent = tags.join(' · ');
+      td.append(line);
+    }
+    for (const m of memos.slice(0, 4)) {
+      const line = document.createElement('div');
+      line.className = 'reason-memo';
+      line.textContent = '“' + m + '”';
+      td.append(line);
+    }
+    if (memos.length > 4) {
+      const line = document.createElement('div');
+      line.className = 'reason-memo';
+      line.textContent = `외 ${memos.length - 4}개`;
+      td.append(line);
+    }
+  }
+  row.append(td);
+  return td;
+}
+// 청산 거래를 진입 이유별로 묶어 횟수·승률·평균 수익률·평균 손익을 낸다.
+function reasonStats(items) {
+  const groups = new Map();
+  for (const item of items) {
+    const trades = Array.isArray(item.record.trades) ? item.record.trades : [];
+    for (const t of trades) {
+      if (t.action !== '청산' || !Number.isFinite(Number(t.net))) continue;
+      const tag = t.reason || t.positionBefore?.reason || '',
+        notional = Number(t.positionBefore?.notional) || Number(t.notional) || Number(t.price) * Number(t.quantity),
+        g = groups.get(tag) || { tag, n: 0, wins: 0, sumNet: 0, returns: [] };
+      g.n++;
+      if (Number(t.net) > 0) g.wins++;
+      g.sumNet += Number(t.net);
+      if (Number.isFinite(notional) && notional > 0) g.returns.push((Number(t.net) / notional) * 100);
+      groups.set(tag, g);
+    }
+  }
+  return [...groups.values()]
+    .map((g) => ({
+      tag: g.tag,
+      n: g.n,
+      winPct: (g.wins / g.n) * 100,
+      avgPnl: g.sumNet / g.n,
+      avgReturn: g.returns.length ? g.returns.reduce((a, b) => a + b, 0) / g.returns.length : null,
+    }))
+    .sort((a, b) => (a.tag === '' ? 1 : 0) - (b.tag === '' ? 1 : 0) || b.n - a.n || b.winPct - a.winPct);
+}
+function renderReasonStats(items) {
+  const box = $('reasonStats'),
+    body = $('reasonRows'),
+    note = $('reasonNote'),
+    groups = reasonStats(items);
+  body.replaceChildren();
+  box.hidden = !groups.length;
+  if (!groups.length) return;
+  for (const g of groups) {
+    const row = document.createElement('tr'),
+      small = g.n < 5;
+    cell(row, g.tag || '태그 없음');
+    const count = cell(row, String(g.n));
+    if (small) {
+      const mark = document.createElement('small');
+      mark.className = 'small-sample';
+      mark.textContent = ' 표본 적음';
+      count.append(mark);
+    }
+    cell(row, number(g.winPct, 1) + '%');
+    cell(row, g.avgReturn == null ? '—' : (g.avgReturn >= 0 ? '+' : '') + number(g.avgReturn) + '%', g.avgReturn == null ? '' : g.avgReturn >= 0 ? 'positive' : 'negative');
+    cell(row, (g.avgPnl >= 0 ? '+' : '') + number(g.avgPnl), g.avgPnl >= 0 ? 'positive' : 'negative');
+    body.append(row);
+  }
+  const tagged = groups.some((g) => g.tag);
+  note.textContent =
+    (tagged ? '' : '아직 진입 이유를 남긴 거래가 없어 전체를 ‘태그 없음’으로 묶었습니다. 게임 중 매수·매도 전에 이유를 고르면 여기에 이유별로 쌓입니다. ') +
+    '청산 5건 미만인 이유는 ‘표본 적음’으로 표시했습니다. 우연에 따른 결과일 수 있고 과거 결과가 미래 수익을 보장하지 않습니다.';
+}
 function list() {
   const all = [];
   for (const [key, version] of keys) {
@@ -67,6 +165,7 @@ function list() {
     cell(row, number(item.stats.pnl));
     cell(row, item.stats.winPct == null ? '—' : number(item.stats.winPct) + '%');
     cell(row, String(item.stats.closed));
+    recordReasonCell(row, item.record);
     const target = cell(row, ''),
       button = document.createElement('button');
     button.type = 'button';
@@ -81,6 +180,7 @@ function list() {
     root.append(row);
   });
   $('status').textContent = items.length ? `저장된 게임 ${items.length}개 · 시간은 한국시간` : '이 브라우저에 표시할 게임 결과가 없습니다.';
+  renderReasonStats(items);
   return items;
 }
 function detail(item) {
@@ -117,6 +217,10 @@ function detail(item) {
       details.append(summary, pre);
       target.append(details);
     }
+    const reasonCellEl = document.createElement('td');
+    reasonCellEl.className = 'reason-cell';
+    reasonCellEl.textContent = reasonText(t) || '—';
+    row.append(reasonCellEl);
     root.append(row);
   }
   $('detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -131,5 +235,6 @@ $('download').addEventListener('click', () => {
   if (selected) SimulationExport.download(selected.record, selected.version, null);
 });
 list();
+window.BackupReminder?.banner($('backupNotice'));
 
 addEventListener('focus', list);

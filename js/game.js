@@ -37,6 +37,21 @@ let market = {},
 const chartDrags = new WeakMap(),
   linkedIndicatorMarkers = new Map();
 const money = (n) => Number(n).toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+// 거래 기록에 남긴 진입 이유·메모를 표로 보여 줄 한 줄 글자로 만든다.
+function reasonText(t) {
+  const parts = [];
+  if (t.reason) parts.push(t.reason);
+  if (t.memo) parts.push(t.memo);
+  if (t.exitMemo) parts.push('청산: ' + t.exitMemo);
+  return parts.join(' · ');
+}
+function syncBackupNotice() {
+  const el = $('backupNotice');
+  if (!el) return;
+  el.dataset.suppressed = $('game').hidden ? '0' : '1';
+  window.BackupReminder?.refresh();
+}
 const clock = (t) => {
     const d = kst(t);
     return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
@@ -1081,8 +1096,11 @@ function newGame(index, cfg, hide) {
   sharedPriceTime = null;
   linkedIndicatorMarkers.clear();
   viewWindows = { 5: { start: null, end: null }, 10: { start: null, end: null }, 20: { start: null, end: null } };
+  $('reasonTag').value = '';
+  $('reasonMemo').value = '';
   createPanels();
   persist();
+  syncBackupNotice();
   render();
 }
 function render() {
@@ -1248,14 +1266,16 @@ function enter(side) {
   }
   const before = existing ? { ...existing } : null,
     context = typeof captureTradeContext === 'function' ? captureTradeContext(sym) : null,
-    additionType = before ? (price === before.entry ? '동일가' : (side === 'long' ? price < before.entry : price > before.entry) ? '물타기' : '불타기') : null;
+    additionType = before ? (price === before.entry ? '동일가' : (side === 'long' ? price < before.entry : price > before.entry) ? '물타기' : '불타기') : null,
+    reason = $('reasonTag').value || undefined,
+    memo = $('reasonMemo').value.trim() || undefined;
   game.cash -= fee;
   if (existing) {
     existing.entry = (existing.entry * existing.quantity + price * quantity) / (existing.quantity + quantity);
     existing.quantity += quantity;
     existing.notional += notional;
     existing.entryFee += fee;
-  } else game.position = { symbol: sym, side, entry: price, quantity, notional, entryFee: fee, time: times[game.cursor] };
+  } else game.position = { symbol: sym, side, entry: price, quantity, notional, entryFee: fee, time: times[game.cursor], reason, memo };
   game.trades.push({
     action: existing ? '추가 진입' : '진입',
     symbol: sym,
@@ -1272,7 +1292,10 @@ function enter(side) {
     positionAfter: { ...game.position },
     cashAfter: game.cash,
     context,
+    reason,
+    memo,
   });
+  $('reasonMemo').value = '';
   $('message').textContent = `${names[sym]} ${side === 'long' ? '매수' : '매도'} ${existing ? '추가' : '진입'} · ${money(price)}`;
   persist();
   render();
@@ -1285,7 +1308,8 @@ function closePosition(reason) {
     gross = (price - p.entry) * p.quantity * (p.side === 'long' ? 1 : -1) * LEVERAGE,
     fee = price * p.quantity * game.fee,
     net = gross - p.entryFee - fee,
-    context = typeof captureTradeContext === 'function' ? captureTradeContext(p.symbol) : null;
+    context = typeof captureTradeContext === 'function' ? captureTradeContext(p.symbol) : null,
+    exitMemo = $('reasonMemo').value.trim() || undefined;
   game.cash += gross - fee;
   game.trades.push({
     action: '청산',
@@ -1304,8 +1328,14 @@ function closePosition(reason) {
     positionBefore: { ...p },
     cashAfter: game.cash,
     context,
+    // 청산 기록에도 그 포지션에 들어간 이유를 그대로 남긴다(이유별 승률 계산에 쓴다).
+    reason: p.reason,
+    memo: p.memo,
+    exitMemo,
   });
   game.position = null;
+  $('reasonMemo').value = '';
+  $('reasonTag').value = '';
   $('message').textContent = `청산 손익 ${net >= 0 ? '+' : ''}${money(net)} USDT`;
   persist();
   render();
@@ -1344,12 +1374,12 @@ function renderHistory() {
 function historyTable(rows, hidden) {
   if (!rows.length) return '<p class="note">아직 거래가 없습니다.</p>';
   return (
-    '<table class="history-table"><thead><tr><th>시점</th><th>구분</th><th>방향</th><th>가격</th><th>손익</th></tr></thead><tbody>' +
+    '<table class="history-table"><thead><tr><th>시점</th><th>구분</th><th>방향</th><th>가격</th><th>손익</th><th>이유·메모</th></tr></thead><tbody>' +
     rows
-      .map(
-        (r) =>
-          `<tr><td>${hidden ? '비공개' : format(r.time + M)}</td><td>${names[r.symbol]} ${r.action}</td><td>${r.side === 'long' ? '롱' : '숏'}</td><td>${money(r.price)}</td><td>${r.net == null ? '—' : money(r.net)}</td></tr>`,
-      )
+      .map((r) => {
+        const text = reasonText(r);
+        return `<tr><td>${hidden ? '비공개' : format(r.time + M)}</td><td>${names[r.symbol]} ${r.action}</td><td>${r.side === 'long' ? '롱' : '숏'}</td><td>${money(r.price)}</td><td>${r.net == null ? '—' : money(r.net)}</td><td class="reason-cell">${text ? escHtml(text) : '—'}</td></tr>`;
+      })
       .join('') +
     '</tbody></table>'
   );
@@ -1386,6 +1416,7 @@ function showResult() {
   $('controls').hidden = true;
   $('setup').hidden = true;
   $('result').hidden = false;
+  syncBackupNotice();
 }
 function replay() {
   const i = times.indexOf(game.start);
@@ -1487,6 +1518,7 @@ $('abandon').onclick = () => {
   $('result').hidden = true;
   $('setup').hidden = false;
   $('resume').hidden = true;
+  syncBackupNotice();
 };
 $('latestView').onclick = () => {
   viewWindows = { 5: { start: null, end: null }, 10: { start: null, end: null }, 20: { start: null, end: null } };
@@ -1533,11 +1565,12 @@ $('resume').onclick = async () => {
   $('controls').hidden = false;
   $('tradeAmount').value = game.amount;
   createPanels();
+  syncBackupNotice();
   render();
 };
 $('helpBtn').onclick = () =>
   alert(
-    '각 패널의 다음 봉과 5봉 버튼은 해당 시간봉의 1개 또는 5개만큼 진행합니다. 오후 9시 30분에는 일시정지하며 계속 진행 버튼으로 재개합니다. 10분봉과 20분봉은 공개된 5분봉만 합칩니다. 같은 방향 버튼은 주문 금액만큼 추가 진입하고 반대 방향 버튼은 전량 청산합니다. 가격 변동 손익에 15배가 적용됩니다. 수수료는 기존 기준이며 자동 청산과 자동 손절은 적용되지 않습니다.',
+    '각 패널의 다음 봉과 5봉 버튼은 해당 시간봉의 1개 또는 5개만큼 진행합니다. 오후 9시 30분에는 일시정지하며 계속 진행 버튼으로 재개합니다. 10분봉과 20분봉은 공개된 5분봉만 합칩니다. 같은 방향 버튼은 주문 금액만큼 추가 진입하고 반대 방향 버튼은 전량 청산합니다. 가격 변동 손익에 15배가 적용됩니다. 수수료는 기존 기준이며 자동 청산과 자동 손절은 적용되지 않습니다. 매수·매도·청산 전에 아래 이유와 한 줄 메모를 고르면 거래 기록에 함께 저장되어 기록·복기 화면의 이유별 승률에 쓰입니다.',
   );
 window.addEventListener('resize', () => {
   if (game && !$('game').hidden) render();
@@ -1548,6 +1581,8 @@ if (saved) {
   $('resume').hidden = !!saved.completed;
   $('retry').hidden = false;
 }
+window.BackupReminder?.banner($('backupNotice'));
+syncBackupNotice();
 prepare();
 
 function applyBaseDisplaySettings() {

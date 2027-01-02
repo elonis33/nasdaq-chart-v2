@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>게임 진행 히스토리</title>
-    <link rel="stylesheet" href="../css/history.css" />
+    <link rel="stylesheet" href="../css/history.css?v=202701022105" />
     <link rel="stylesheet" href="../css/tool.css" />
   </head>
   <body>
@@ -15,6 +15,7 @@
       </div>
     </header>
     <main>
+      <div id="backupNotice" class="backup-notice" role="status" hidden></div>
       <section class="card">
         <div class="controls">
           <label
@@ -38,6 +39,24 @@
           이전에 진행한 게임의 실제 시작 시간은 기록되지 않아 ‘기록 없음’으로 표시됩니다. 다른 PC로 옮기려면 오른쪽 위 설정의 백업을 사용하세요.
         </p>
         <p class="hint"><a href="../docs/AI_GUIDE.md" target="_blank" rel="noopener">매매 기록을 활용한 AI 연구 계획 보기</a></p>
+        <div id="reasonStats" class="reason-stats" hidden>
+          <h2>이유별 승률 · 평균 수익</h2>
+          <div class="table-wrap">
+            <table class="reason-table">
+              <thead>
+                <tr>
+                  <th>진입 이유</th>
+                  <th>청산</th>
+                  <th>승률</th>
+                  <th>평균 수익률</th>
+                  <th>평균 손익</th>
+                </tr>
+              </thead>
+              <tbody id="reasonRows"></tbody>
+            </table>
+          </div>
+          <p id="reasonNote" class="hint"></p>
+        </div>
         <div class="table-wrap">
           <table class="history-table">
             <thead>
@@ -50,6 +69,7 @@
                 <th>손익</th>
                 <th>승률</th>
                 <th>청산</th>
+                <th>이유·메모</th>
                 <th>보기</th>
               </tr>
             </thead>
@@ -75,6 +95,7 @@
                 <th>수수료</th>
                 <th>손익</th>
                 <th>당시 지표</th>
+                <th>이유·메모</th>
               </tr>
             </thead>
             <tbody id="trades"></tbody>
@@ -83,7 +104,8 @@
       </section>
     </main>
     <script src="../js/hub.js?v=202701021124"></script>
-    <script src="../js/export.js"></script>
-    <script src="../js/history.js"></script>
+    <script src="../js/backup-reminder.js?v=202701022105"></script>
+    <script src="../js/export.js?v=202701022105"></script>
+    <script src="../js/history.js?v=202701022105"></script>
   </body>
 </html>

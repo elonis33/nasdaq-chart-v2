@@ -556,3 +556,91 @@ main {
     white-space: nowrap;
   }
 }
+
+/* 거래 이유·메모 입력과 게임 기록 백업 알림 */
+.reason-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.reason-bar label {
+  font-size: 11px;
+  color: #66717a;
+  white-space: nowrap;
+}
+.reason-bar select,
+.reason-bar input {
+  padding: 3px 5px;
+  font-size: 11px;
+}
+.reason-bar select {
+  max-width: 132px;
+}
+.reason-bar input {
+  width: 150px;
+}
+.reason-cell {
+  white-space: normal;
+  min-width: 90px;
+  max-width: 260px;
+  word-break: break-word;
+  color: #56616b;
+}
+.backup-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  max-width: 2000px;
+  margin: 10px 0;
+  padding: 8px 10px;
+  border: 1px solid #e0c27c;
+  border-radius: 8px;
+  background: #fff6df;
+  color: #4c3d16;
+  font-size: 13px;
+}
+.backup-notice-text {
+  flex: 1 1 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.backup-notice-text span {
+  font-size: 12px;
+  color: #6a5830;
+}
+.backup-notice-actions {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+.backup-notice-actions button {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.backup-notice-actions .backup-now {
+  background: #235f9f;
+  border-color: #235f9f;
+  color: #fff;
+}
+@media (max-width: 700px) {
+  .controls .reason-bar {
+    margin-bottom: 3px;
+  }
+  .reason-bar input {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+  .reason-bar select {
+    flex: none;
+  }
+}
+@media (max-width: 760px) {
+  /* 이유 입력 줄이 늘어난 만큼 아래 여백을 넓힌다. */
+  body:has(#game:not([hidden])) {
+    padding-bottom: calc(136px + env(safe-area-inset-bottom, 0px));
+  }
+}
