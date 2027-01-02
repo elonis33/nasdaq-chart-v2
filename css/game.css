@@ -388,8 +388,14 @@ main {
   border-color: #e68b31;
   color: #922d1c;
 }
+/* Reserve the resume button's slot even before a session pause. */
+.controls #resumeSession[hidden] {
+  display: inline-block !important;
+  visibility: hidden;
+  pointer-events: none;
+}
 @media (max-width: 700px) {
-  .step-buttons:has(#resumeSession:not([hidden])) {
+  .step-buttons {
     grid-template-columns: 1fr 1fr 1fr;
   }
 }
@@ -452,6 +458,15 @@ main {
 }
 .controls #message:empty {
   display: none;
+}
+.controls #message:not(:empty) {
+  position: absolute;
+  bottom: 100%;
+  right: 8px;
+  max-width: min(90vw, 360px);
+  padding: 3px 7px;
+  background: #fffdf7;
+  box-shadow: 0 -2px 8px #0002;
 }
 @media (max-width: 700px) {
   body {

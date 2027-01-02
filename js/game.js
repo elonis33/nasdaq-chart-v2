@@ -5,6 +5,10 @@ const $ = (id) => document.getElementById(id),
   SOURCE = new URLSearchParams(location.search).get('source') === 'excel' ? 'excel' : 'live',
   KEY = SOURCE === 'excel' ? 'trade-simulation-excel-v2' : 'trade-simulation-v1';
 let excelBars = {};
+if (SOURCE === 'excel') {
+  document.getElementById('amountLabel').textContent = '1회 확보 금액 (USDT)';
+  document.getElementById('tradeAmountLabel').textContent = '1회 확보 금액 · 수량 1개';
+}
 const LEVERAGE = 15;
 function chartSetting(key) {
   try {
@@ -1109,7 +1113,9 @@ function render() {
   const sym = $('tradeSymbol').value,
     raw = currentPrice(sym),
     available = Math.max(0, (game.cash - (pos?.notional || 0)) / (1 + game.fee));
-  $('capacity').textContent = raw
+  $('capacity').textContent = raw && SOURCE === 'excel'
+    ? `주문당 1개 · 확보 가능 ${money(Math.max(0, game.cash - (pos?.notional || 0)))} USDT · 수수료 별도`
+    : raw
     ? `추가 가능: 최대 ${money(available)} USDT · 매수 ${(available / (raw * (1 + game.slip))).toFixed(4)}개 / 매도 ${(available / (raw * (1 - game.slip))).toFixed(4)}개 (수수료 포함)`
     : '가격 확인 중';
   document.querySelectorAll('.panel').forEach((panel, i) => {
@@ -1232,15 +1238,15 @@ function enter(side) {
     $('message').textContent = '주문 금액을 확인하세요.';
     return;
   }
-  const cost = notional * (1 + rate) + (existing?.notional || 0);
+  const price = raw * (side === 'long' ? 1 + game.slip : 1 - game.slip),
+    quantity = SOURCE === 'excel' ? 1 : notional / price,
+    fee = price * quantity * rate,
+    cost = notional + fee + (existing?.notional || 0);
   if (cost > game.cash + 1e-8) {
     $('message').textContent = '기존 포지션과 수수료를 포함한 가상 잔고가 부족합니다.';
     return;
   }
-  const price = raw * (side === 'long' ? 1 + game.slip : 1 - game.slip),
-    quantity = notional / price,
-    fee = notional * rate,
-    before = existing ? { ...existing } : null,
+  const before = existing ? { ...existing } : null,
     context = typeof captureTradeContext === 'function' ? captureTradeContext(sym) : null,
     additionType = before ? (price === before.entry ? '동일가' : (side === 'long' ? price < before.entry : price > before.entry) ? '물타기' : '불타기') : null;
   game.cash -= fee;

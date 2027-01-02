@@ -449,7 +449,7 @@ function contiguous(a, b) {
   return true;
 }
 function range() {
-  const count = Math.max(10, Math.min(5000, +$('viewCount').value || 240)),
+  const count = Math.max(10, Math.min(5000, +$('viewCount').value || 1000)),
     end = Math.min(bars.length - 1, Math.max(0, viewEnd));
   return [Math.max(0, end - count + 1), end];
 }
