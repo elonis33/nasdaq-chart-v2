@@ -80,6 +80,61 @@ function chartLeft() {
   return innerWidth < 430 ? 44 : 52;
 }
 
+// ===== 빈 봉 자리 =====
+// 이웃한 두 봉의 시각 간격이 정확히 두 배(tfMs * 2)면 그 사이에 봉이 하나 빠진 것이다(예: 00:00 ET 봉).
+// 저장 데이터는 그대로 두고, 화면 좌표에서만 빠진 봉 한 칸 폭의 빈자리를 둔다. 지표 계산에는 쓰지 않는다.
+let gapCache = null;
+function gapPrefix() {
+  const last = bars.length ? bars[bars.length - 1].time : 0;
+  if (gapCache && gapCache.len === bars.length && gapCache.last === last) return gapCache.prefix;
+  const prefix = new Int32Array(bars.length);
+  for (let k = 1; k < bars.length; k++) prefix[k] = prefix[k - 1] + (bars[k].time - bars[k - 1].time === tfMs * 2 ? 1 : 0);
+  gapCache = { len: bars.length, last, prefix };
+  return prefix;
+}
+function gapAfter(k) {
+  return k >= 0 && k + 1 < bars.length && bars[k + 1].time - bars[k].time === tfMs * 2;
+}
+function slotSpan(v) {
+  const p = gapPrefix(), base = p[v.a] ?? 0;
+  return { p, base, span: v.b - v.a, total: Math.max(1, v.b - v.a + (p[v.b] ?? 0) - base) };
+}
+// view 안 상대 index i → 빈자리 단위 위치. 정수면 그 봉의 자리, 소수면 이웃 봉 사이를 같은 비율로 잇는다.
+function slotD(i, v) {
+  const { p, base, span } = slotSpan(v);
+  if (i <= 0) return i;
+  if (i >= span) return i + p[v.b] - base;
+  const i0 = Math.floor(i), f = i - i0;
+  const d0 = i0 + p[v.a + i0] - base;
+  return f === 0 ? d0 : d0 + (1 + p[v.a + i0 + 1] - p[v.a + i0]) * f;
+}
+// view 안 상대 index → 가로 비율 q(0~1)
+function slotQ(i, v) {
+  return slotD(i, v) / slotSpan(v).total;
+}
+// 빈자리 단위 위치 → 가장 가까운 상대 index
+function slotNearest(d, v) {
+  const { p, base, span } = slotSpan(v);
+  let lo = 0, hi = span;
+  while (lo < hi) {
+    const m = (lo + hi) >> 1;
+    if (m + p[v.a + m] - base < d) lo = m + 1;
+    else hi = m;
+  }
+  if (lo > 0 && d - (lo - 1 + p[v.a + lo - 1] - base) <= lo + p[v.a + lo] - base - d) return lo - 1;
+  return lo;
+}
+// 화면 가로 비율 q(0~1) → 절대 봉 index. linear=true면 warp 압축을 풀지 않은 비율로 본다.
+function indexFromQ(q, v, linear) {
+  const { total } = slotSpan(v);
+  return v.a + slotNearest((linear === true ? q : unwarp(q)) * total, v);
+}
+// 봉 i가 차지하는 칸의 좌우 픽셀
+function slotCell(i, v, L, width) {
+  const d = slotD(i, v), total = slotSpan(v).total;
+  return [L + width * warp((d - 0.5) / total), L + width * warp((d + 0.5) / total)];
+}
+
 // ===== 연동 메시지 보내기 =====
 function sendLinkedPointer(active, canvas, x, y) {
   const target = parent;
@@ -92,9 +147,7 @@ function sendLinkedPointer(active, canvas, x, y) {
     v = view(),
     L = chartLeft(canvas),
     R = chartRight(r.width, L),
-    count = v.b - v.a + 1,
-    idx = Math.max(0, Math.min(count - 1, Math.round(unwarp((x - r.left - L) / (r.width - L - R)) * Math.max(1, count - 1)))),
-    barIndex = v.a + idx;
+    barIndex = indexFromQ((x - r.left - L) / (r.width - L - R), v);
   target.postMessage(
     { type: 'linked-chart-pointer', active: true, time: bars[barIndex].time, chart: canvas.id, yRatio: Math.max(0, Math.min(1, (y - r.top) / r.height)) },
     '*',
@@ -133,7 +186,7 @@ addEventListener('message', (e) => {
       pointer.x =
         r.left +
         chartLeft(pointer.canvas) +
-        (r.width - chartLeft(pointer.canvas) - chartRight(r.width, chartLeft(pointer.canvas))) * warp((i - v.a) / Math.max(1, v.b - v.a));
+        (r.width - chartLeft(pointer.canvas) - chartRight(r.width, chartLeft(pointer.canvas))) * warp(slotQ(i - v.a, v));
       drawPointers();
     }
     return;
@@ -150,7 +203,7 @@ addEventListener('message', (e) => {
   const v = view(),
     i = Math.max(v.a, Math.min(v.b, nearestBar(e.data.time))),
     rect = canvas.getBoundingClientRect(),
-    x = chartLeft(canvas) + (rect.width - chartLeft(canvas) - chartRight(rect.width, chartLeft(canvas))) * warp((i - v.a) / Math.max(1, v.b - v.a)),
+    x = chartLeft(canvas) + (rect.width - chartLeft(canvas) - chartRight(rect.width, chartLeft(canvas))) * warp(slotQ(i - v.a, v)),
     y = rect.top + e.data.yRatio * rect.height;
   pointer = { canvas, x: rect.left + x, y, time: e.data.time, remote: true };
   drawPointers();
@@ -299,7 +352,10 @@ function drawTimeGrid(c, w, h, v, a, x, T, B) {
     c.restore();
     return;
   }
-  const middle = x((v.b - v.a) * pastDataRatio * middleDataRatio);
+  // 확대 구간 경계는 warp가 꺾이는 가로 비율 그대로에 그린다(빈자리와 무관).
+  const x0 = x(0),
+    xw = x(v.b - v.a) - x0,
+    middle = x0 + xw * warp(pastDataRatio * middleDataRatio);
   c.setLineDash([3, 4]);
   c.lineWidth = 1.5;
   c.strokeStyle = '#7a62ad';
@@ -315,7 +371,7 @@ function drawTimeGrid(c, w, h, v, a, x, T, B) {
     c.textBaseline = 'top';
     [...'중간구간'].forEach((ch, i) => c.fillText(ch, Math.min(middle + 4, w - 12), T + 3 + i * 11));
   }
-  const boundary = x((v.b - v.a) * pastDataRatio);
+  const boundary = x0 + xw * warp(pastDataRatio);
   c.setLineDash([6, 4]);
   c.lineWidth = 2;
   c.strokeStyle = '#df5c10';
@@ -371,7 +427,7 @@ function drawPrice() {
     T = 14,
     B = 30,
     step = (w - L - R) / Math.max(1, a.length - 1),
-    x = (i) => L + (w - L - R) * warp(i / Math.max(1, v.b - v.a)),
+    x = (i) => L + (w - L - R) * warp(slotQ(i, v)),
     y = (z) => T + ((hi - z) * (h - T - B)) / (hi - lo || 1),
     cw = Math.max(2, Math.min(11, step * 0.65));
   c.save();
@@ -404,13 +460,19 @@ function drawPrice() {
   line(c, e3, x, y, priceLineStyles.slowColor, priceLineStyles.slowWidth);
   line(c, e4, x, y, priceLineStyles.ultraColor, priceLineStyles.ultraWidth);
   line(c, e5, x, y, priceLineStyles.maxColor, priceLineStyles.maxWidth);
+  // 캔들 폭은 빈자리를 건너뛴 이웃과의 보통 간격으로 정한다(빈자리 옆 봉이 두 배로 굵어지지 않게).
+  const barSpace = (i) => {
+    const right = i < a.length - 1 ? Math.abs(x(i + 1) - x(i)) / (gapAfter(v.a + i) ? 2 : 1) : 0,
+      left = i > 0 ? Math.abs(x(i) - x(i - 1)) / (gapAfter(v.a + i - 1) ? 2 : 1) : 0;
+    return right || left || step;
+  };
   if (window.priceChartMode !== 'line')
     a.forEach((b, i) => {
       const X = x(i),
         o = y(b.open),
         cl = y(b.close),
         up = b.close >= b.open,
-        cw = Math.max(1, Math.min(11, Math.abs(i < a.length - 1 ? x(i + 1) - x(i) : i > 0 ? x(i) - x(i - 1) : step) * 0.65));
+        cw = Math.max(1, Math.min(11, barSpace(i) * 0.65));
       c.strokeStyle = c.fillStyle = up ? '#d52b36' : '#2864d7';
       c.lineWidth = 1;
       c.beginPath();
@@ -457,6 +519,7 @@ function merge(rows, from = 0) {
   while (bars.length && bars.at(-1).time >= from) bars.pop();
   for (const b of rows) bars.push(b);
   calcCache = {};
+  gapCache = null;
   viewEnd = wasLatest || oldTime == null ? bars.length - 1 : nearestBar(oldTime);
   render();
 }
@@ -567,18 +630,12 @@ for (const canvas of [pc, wc, wrc]) {
     if (d > 20) {
       const old = viewCount,
         rect = drag.canvas.getBoundingClientRect(),
-        center = Math.round(
-          view().a +
-            unwarp(
-              (drag.x - rect.left - chartLeft(drag.canvas)) / Math.max(1, rect.width - chartLeft(drag.canvas) - chartRight(rect.width, chartLeft(drag.canvas))),
-            ) *
-              (view().b - view().a),
-        );
+        center = indexFromQ((drag.x - rect.left - chartLeft(drag.canvas)) / Math.max(1, rect.width - chartLeft(drag.canvas) - chartRight(rect.width, chartLeft(drag.canvas))), view());
       if (drag.canvas === pc && drag.button === 0) {
         const v = view(),
           L = chartLeft(pc),
           width = Math.max(1, rect.width - L - chartRight(rect.width, L)),
-          index = (x) => Math.max(v.a, Math.min(v.b, Math.round(v.a + unwarp((x - rect.left - L) / width) * (v.b - v.a)))),
+          index = (x) => indexFromQ((x - rect.left - L) / width, v),
           a = index(drag.x),
           b = index(e.clientX);
         viewCount = Math.abs(b - a) + 1;
@@ -637,7 +694,6 @@ function drawPointers() {
     return;
   }
   const v = view(),
-    count = v.b - v.a + 1,
     i = pointer.time == null ? v.b : Math.max(v.a, Math.min(v.b, nearestBar(pointer.time)));
   for (const canvas of document.querySelectorAll('section canvas')) {
     const w = canvas.clientWidth,
@@ -648,7 +704,7 @@ function drawPointers() {
       continue;
     }
     const left = chartLeft(canvas),
-      x = left + (w - left - chartRight(w, left)) * warp((i - v.a) / Math.max(1, count - 1));
+      x = left + (w - left - chartRight(w, left)) * warp(slotQ(i - v.a, v));
     el.hidden = false;
     el.style.transform = 'translate(' + (canvas.offsetLeft + x) + 'px,' + canvas.offsetTop + 'px)';
     el.style.height = h + 'px';
@@ -696,11 +752,8 @@ for (const canvas of [pc, wc, wrc])
         const r = move.canvas.getBoundingClientRect(),
           v = view(),
           left = chartLeft(move.canvas),
-          idx = Math.max(
-            0,
-            Math.min(v.b - v.a, Math.round(unwarp((move.x - r.left - left) / (r.width - left - chartRight(r.width, left))) * Math.max(1, v.b - v.a))),
-          );
-        pointer = { canvas: move.canvas, x: move.x, y: move.y, time: bars[v.a + idx]?.time };
+          index = indexFromQ((move.x - r.left - left) / (r.width - left - chartRight(r.width, left)), v);
+        pointer = { canvas: move.canvas, x: move.x, y: move.y, time: bars[index]?.time };
         sendLinkedPointer(true, move.canvas, move.x, move.y);
         drawPointers();
       });
@@ -957,7 +1010,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
       T = 14,
       B = 18,
       step = (w - L - R) / Math.max(1, v.b - v.a),
-      x = (i) => L + (w - L - R) * warp(i / Math.max(1, v.b - v.a)),
+      x = (i) => L + (w - L - R) * warp(slotQ(i, v)),
       values = series().slice(v.a, v.b + 1),
       finite = values.filter(Number.isFinite),
       magnitude = Math.max(0.0001, ...finite.map(Math.abs)) * 1.1,
@@ -1039,10 +1092,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
     if (Math.abs(delta) > 20) {
       const old = viewCount,
         rect = canvas.getBoundingClientRect(),
-        center = Math.round(
-          view().a +
-            ((start.x - rect.left - chartLeft()) / Math.max(1, rect.width - chartLeft() - chartRight(rect.width, chartLeft()))) * (view().b - view().a),
-        ),
+        center = indexFromQ((start.x - rect.left - chartLeft()) / Math.max(1, rect.width - chartLeft() - chartRight(rect.width, chartLeft())), view(), true),
         zoomIn = start.touch ? delta > 0 : start.button === 0;
       viewCount = zoomIn ? Math.max(30, Math.floor(old * 0.55)) : Math.min(bars.length, Math.ceil(old * 1.8));
       viewEnd = Math.max(viewCount - 1, Math.min(bars.length - 1, center + Math.floor(viewCount / 2)));
@@ -1065,13 +1115,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
     }
     const r = canvas.getBoundingClientRect(),
       v = view(),
-      index = Math.max(
-        v.a,
-        Math.min(
-          v.b,
-          v.a + Math.round(unwarp((e.clientX - r.left - chartLeft()) / Math.max(1, r.width - chartLeft() - chartRight(r.width, chartLeft()))) * (v.b - v.a)),
-        ),
-      ),
+      index = indexFromQ((e.clientX - r.left - chartLeft()) / Math.max(1, r.width - chartLeft() - chartRight(r.width, chartLeft())), v),
       value = series()[index];
     pointer = { canvas, x: e.clientX, y: e.clientY, time: bars[index].time };
     sendLinkedPointer(true, canvas, e.clientX, e.clientY);
@@ -1294,7 +1338,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
       T = 14,
       B = 18,
       step = (w - L - R) / Math.max(1, v.b - v.a),
-      x = (i) => L + (w - L - R) * warp(i / Math.max(1, v.b - v.a)),
+      x = (i) => L + (w - L - R) * warp(slotQ(i, v)),
       top = which === 'wr' ? 0 : 100,
       bottom = -100,
       y = (z) => T + ((top - z) * (h - T - B)) / (top - bottom);
@@ -1303,7 +1347,8 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
     for (let i = 0; i < first.length; i++) {
       if (same(first[i], second[i], which === 'wr' ? values.dualWrMatch : values.dualSmiMatch)) {
         c.fillStyle = which === 'wr' ? 'rgba(255,196,0,.24)' : 'rgba(54,145,255,.22)';
-        c.fillRect(Math.max(L, (x(i) + x(i - 1)) / 2), T, Math.max(1, (x(i + 1) - x(i - 1)) / 2), h - T - B);
+        const [cx0, cx1] = slotCell(i, v, L, w - L - R);
+        c.fillRect(Math.max(L, cx0), T, Math.max(1, cx1 - Math.max(L, cx0)), h - T - B);
       }
     }
     const over = which === 'wr' ? -20 : values.dualSmiOver,
@@ -1634,7 +1679,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
       T = 14,
       B = 18,
       step = (w - L - R) / Math.max(1, v.b - v.a),
-      x = (i) => L + (w - L - R) * warp(i / Math.max(1, v.b - v.a)),
+      x = (i) => L + (w - L - R) * warp(slotQ(i, v)),
       y = (z) => T + ((100 - z) * (h - T - B)) / 100;
     c.fillStyle = 'rgba(226,62,72,.08)';
     c.fillRect(L, T, w - L - R, y(settings.mfiOver) - T);
@@ -1731,10 +1776,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
     if (Math.abs(delta) > 20) {
       const old = viewCount,
         rect = canvas.getBoundingClientRect(),
-        center = Math.round(
-          view().a +
-            ((start.x - rect.left - chartLeft()) / Math.max(1, rect.width - chartLeft() - chartRight(rect.width, chartLeft()))) * (view().b - view().a),
-        ),
+        center = indexFromQ((start.x - rect.left - chartLeft()) / Math.max(1, rect.width - chartLeft() - chartRight(rect.width, chartLeft())), view(), true),
         zoomIn = start.touch ? delta > 0 : start.button === 0;
       viewCount = zoomIn ? Math.max(30, Math.floor(old * 0.55)) : Math.min(bars.length, Math.ceil(old * 1.8));
       viewEnd = Math.max(viewCount - 1, Math.min(bars.length - 1, center + Math.floor(viewCount / 2)));
@@ -1757,13 +1799,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
     }
     const r = canvas.getBoundingClientRect(),
       v = view(),
-      index = Math.max(
-        v.a,
-        Math.min(
-          v.b,
-          v.a + Math.round(unwarp((e.clientX - r.left - chartLeft()) / Math.max(1, r.width - chartLeft() - chartRight(r.width, chartLeft()))) * (v.b - v.a)),
-        ),
-      ),
+      index = indexFromQ((e.clientX - r.left - chartLeft()) / Math.max(1, r.width - chartLeft() - chartRight(r.width, chartLeft())), v),
       value = series()[index];
     pointer = { canvas, x: e.clientX, y: e.clientY, time: bars[index].time };
     sendLinkedPointer(true, canvas, e.clientX, e.clientY);
@@ -1832,7 +1868,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
       R = chartRight(w, L),
       T = 14,
       B = 18,
-      x = (i) => L + (w - L - R) * warp(i / Math.max(1, v.b - v.a)),
+      x = (i) => L + (w - L - R) * warp(slotQ(i, v)),
       y = (z) => T + ((200 - z) * (h - T - B)) / 400,
       values = [];
     for (let i = v.a; i <= v.b; i++) values.push(Number.isFinite(d.s1[i]) && Number.isFinite(d.s2[i]) ? d.s1[i] + d.s2[i] : null);
@@ -1897,7 +1933,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
         v = view(),
         L = chartLeft(canvas),
         width = Math.max(1, rect.width - L - chartRight(rect.width, L)),
-        index = Math.max(v.a, Math.min(v.b, Math.round(v.a + unwarp((e.clientX - rect.left - L) / width) * (v.b - v.a))));
+        index = indexFromQ((e.clientX - rect.left - L) / width, v);
       pointer = { canvas, x: e.clientX, y: e.clientY, time: bars[index].time };
       sendLinkedPointer(true, canvas, e.clientX, e.clientY);
       drawPointers();
@@ -1909,7 +1945,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
         v = view(),
         L = chartLeft(canvas),
         width = Math.max(1, rect.width - L - chartRight(rect.width, L)),
-        index = (x) => Math.max(v.a, Math.min(v.b, Math.round(v.a + unwarp((x - rect.left - L) / width) * (v.b - v.a))));
+        index = (x) => indexFromQ((x - rect.left - L) / width, v);
       if (Math.abs(move) > 20) {
         const zoomIn = start.touch ? move > 0 : start.button === 0;
         if (zoomIn) {
@@ -2075,8 +2111,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
     const [ctx, w, h] = setup(canvas),
       left = chartLeft(canvas),
       right = chartRight(w, left),
-      width = w - left - right,
-      span = Math.max(1, visible.b - visible.a);
+      width = w - left - right;
     ctx.save();
     ctx.beginPath();
     ctx.rect(left, top, width, Math.max(0, h - top - bottom));
@@ -2084,8 +2119,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
     for (let i = visible.a; i <= visible.b; i++) {
       const type = absorption[i];
       if (!type) continue;
-      const x0 = left + width * warp((i - visible.a - 0.5) / span),
-        x1 = left + width * warp((i - visible.a + 0.5) / span);
+      const [x0, x1] = slotCell(i - visible.a, visible, left, width);
       ctx.fillStyle = type > 0 ? 'rgba(0,164,120,.30)' : 'rgba(238,111,43,.30)';
       ctx.fillRect(x0, top, Math.max(5, x1 - x0), h - top - bottom);
     }
@@ -2127,7 +2161,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
       const pad = (hi - lo) * 0.08;
       hi += pad;
       lo -= pad;
-      const x = (i) => left + (w - left - right) * warp((i - visible.a) / Math.max(1, visible.b - visible.a)),
+      const x = (i) => left + (w - left - right) * warp(slotQ(i - visible.a, visible)),
         y = (v) => top + ((hi - v) / (hi - lo)) * (h - top - bottom);
       ctx.strokeStyle = '#c4cad0';
       ctx.lineWidth = 1;
@@ -2216,7 +2250,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
         v = view(),
         L = chartLeft(canvas),
         width = Math.max(1, rect.width - L - chartRight(rect.width, L)),
-        index = Math.max(v.a, Math.min(v.b, Math.round(v.a + unwarp((e.clientX - rect.left - L) / width) * (v.b - v.a))));
+        index = indexFromQ((e.clientX - rect.left - L) / width, v);
       pointer = { canvas, x: e.clientX, y: e.clientY, time: bars[index].time };
       sendLinkedPointer(true, canvas, e.clientX, e.clientY);
       drawPointers();
@@ -2228,7 +2262,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
         v = view(),
         L = chartLeft(canvas),
         width = Math.max(1, rect.width - L - chartRight(rect.width, L)),
-        index = (x) => Math.max(v.a, Math.min(v.b, Math.round(v.a + unwarp((x - rect.left - L) / width) * (v.b - v.a))));
+        index = (x) => indexFromQ((x - rect.left - L) / width, v);
       if (Math.abs(move) > 20) {
         const zoomIn = start.touch ? move > 0 : start.button === 0;
         if (zoomIn) {
@@ -2304,7 +2338,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
   function draw() {
     if (section.classList.contains('chart-collapsed') || !bars.length) return;
     const [c, w, h] = setup(canvas), v = view(), L = chartLeft(canvas), R = chartRight(w, L), T = 14, B = 18;
-    const x = i => L + (w - L - R) * warp(i / Math.max(1, v.b - v.a));
+    const x = i => L + (w - L - R) * warp(slotQ(i, v));
     const y = z => T + (100 - z) * (h - T - B) / 100;
     const visible = smoothValues().slice(v.a, v.b + 1), m = margin();
     c.clearRect(0, 0, w, h); c.fillStyle = '#fff'; c.fillRect(L, T, w - L - R, h - T - B);
@@ -2314,8 +2348,9 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
       const value = visible[i];
       if (!Number.isFinite(value) || (value > 30 + m && value < 70 - m)) continue;
       c.fillStyle = value <= 30 + m ? 'rgba(24,100,225,.22)' : 'rgba(224,38,48,.22)';
-      const left = i ? (x(i - 1) + x(i)) / 2 : L;
-      const right = i + 1 < visible.length ? (x(i) + x(i + 1)) / 2 : w - R;
+      const [cx0, cx1] = slotCell(i, v, L, w - L - R);
+      const left = i ? cx0 : L;
+      const right = i + 1 < visible.length ? cx1 : w - R;
       c.fillRect(left, T, Math.max(1, right - left), h - T - B);
     }
     c.restore();
@@ -2369,7 +2404,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
         v = view(),
         L = chartLeft(canvas),
         width = Math.max(1, rect.width - L - chartRight(rect.width, L)),
-        index = Math.max(v.a, Math.min(v.b, Math.round(v.a + unwarp((e.clientX - rect.left - L) / width) * (v.b - v.a))));
+        index = indexFromQ((e.clientX - rect.left - L) / width, v);
       pointer = { canvas, x: e.clientX, y: e.clientY, time: bars[index].time };
       sendLinkedPointer(true, canvas, e.clientX, e.clientY);
       drawPointers();
@@ -2381,7 +2416,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
         v = view(),
         L = chartLeft(canvas),
         width = Math.max(1, rect.width - L - chartRight(rect.width, L)),
-        index = (x) => Math.max(v.a, Math.min(v.b, Math.round(v.a + unwarp((x - rect.left - L) / width) * (v.b - v.a))));
+        index = (x) => indexFromQ((x - rect.left - L) / width, v);
       if (Math.abs(move) > 20) {
         const zoomIn = start.touch ? move > 0 : start.button === 0;
         if (zoomIn) {
@@ -2447,7 +2482,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
       if (span > tfMs * 2) return null;
       position += (t - bars[i].time) / span;
     }
-    return L + (w - L - chartRight(w, L)) * warp((position - v.a) / Math.max(1, v.b - v.a));
+    return L + (w - L - chartRight(w, L)) * warp(slotQ(position - v.a, v));
   }
   function paintMarkers() {
     if (!bars.length || !markers.size) return;
@@ -2533,7 +2568,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
         action = 'remove';
         markers.delete(t);
       } else {
-        const index = Math.max(v.a, Math.min(v.b, Math.round(v.a + unwarp((x - L) / Math.max(1, rect.width - L - chartRight(rect.width, L))) * (v.b - v.a))));
+        const index = indexFromQ((x - L) / Math.max(1, rect.width - L - chartRight(rect.width, L)), v);
         t = bars[index].time;
         action = 'add';
         markers.add(t);
@@ -2624,12 +2659,14 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
     c.textAlign = 'left';
     c.textBaseline = 'top';
     c.fillText(time(bars[selected].time), 10, 6);
-    const left = target === pc ? 12 : 38,
+    const gp = gapPrefix(),
+      left = target === pc ? 12 : 38,
       right = 10,
       top = 25,
       bottom = 12,
-      step = (w - left - right) / Math.max(1, subset.length),
-      mark = left + (selected - start + 0.5) * step;
+      step = (w - left - right) / Math.max(1, subset.length + gp[start + subset.length - 1] - gp[start]),
+      xl = (j) => left + (j + gp[start + j] - gp[start] + 0.5) * step,
+      mark = xl(selected - start);
     c.fillStyle = 'rgba(245,193,55,.23)';
     c.fillRect(mark - step / 2, top, step, h - top - bottom);
     if (target === pc) {
@@ -2639,7 +2676,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
         y = (value) => top + ((hi - value) * (h - top - bottom)) / range;
       for (let j = 0; j < subset.length; j++) {
         const b = subset[j],
-          x = left + (j + 0.5) * step;
+          x = xl(j);
         c.strokeStyle = c.fillStyle = b.close >= b.open ? '#d52b36' : '#2864d7';
         c.lineWidth = 1;
         c.beginPath();
@@ -2701,7 +2738,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
           hi = target.id === 'smiSumChart' ? 200 : isWr ? 0 : isSmi || isMfi ? 100 : Math.max(0, ...finite),
           range = hi - lo || 1,
           y = (z) => top + ((hi - z) * (h - top - bottom)) / range,
-          x = (i) => left + (i + 0.5) * step;
+          x = xl;
         if (target.id === 'rsiChart') {
           c.save();
           c.beginPath(); c.rect(left, top, w - left - right, h - top - bottom); c.clip();
@@ -2710,7 +2747,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
             const value = a[i];
             if (!Number.isFinite(value) || (value > 30 + margin && value < 70 - margin)) continue;
             c.fillStyle = value <= 30 + margin ? 'rgba(24,100,225,.22)' : 'rgba(224,38,48,.22)';
-            c.fillRect(left + i * step, top, step, h - top - bottom);
+            c.fillRect(xl(i) - step / 2, top, step, h - top - bottom);
           }
           c.restore();
         }
@@ -2887,7 +2924,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
         slider.focus({ preventScroll: true });
         return;
       }
-      const idx = Math.max(v.a, Math.min(v.b, Math.round(v.a + unwarp((x - L) / Math.max(1, width)) * (v.b - v.a)))),
+      const idx = indexFromQ((x - L) / Math.max(1, width), v),
         a = bars.slice(v.a, v.b + 1),
         ind = indicators(),
         series = [ind.eSuperFast, ind.eFast, ind.eMid, ind.eSlow, ind.eUltra, ind.eMax],
@@ -2897,7 +2934,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
         bar = bars[idx],
         scale = (z) => 14 + ((hi - z) * (rect.height - 44)) / (hi - lo || 1),
         step = width / Math.max(1, v.b - v.a),
-        barX = L + width * warp((idx - v.a) / Math.max(1, v.b - v.a)),
+        barX = L + width * warp(slotQ(idx - v.a, v)),
         hit = Math.abs(x - barX) <= Math.max(4, Math.min(8, step * 0.4)) && y >= scale(bar.high) - 5 && y <= scale(bar.low) + 5;
       if (!hit) slider.focus({ preventScroll: true });
     },
@@ -3146,7 +3183,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
     c.textAlign = 'center';
     c.textBaseline = 'bottom';
     for (const group of groups.values()) {
-      const x = L + (w - L - chartRight(w, L)) * warp((group.i - v.a) / Math.max(1, v.b - v.a)),
+      const x = L + (w - L - chartRight(w, L)) * warp(slotQ(group.i - v.a, v)),
         recent = group.events.slice(-5);
       recent.forEach((e, j) => {
         c.fillStyle = e.status === 'sent' ? '#107345' : '#c11729';
@@ -3191,7 +3228,7 @@ $('settingsClose').addEventListener('click', () => $('settingsToggle').click());
       item.line.hidden = !visible;
       if (visible) {
         const L = chartLeft(pc),
-          x = L + (rect.width - L - chartRight(rect.width, L)) * warp((i - v.a) / Math.max(1, v.b - v.a));
+          x = L + (rect.width - L - chartRight(rect.width, L)) * warp(slotQ(i - v.a, v));
         item.line.style.left = rect.left - box.left + x + 'px';
         item.line.style.top = rect.top - box.top + 'px';
         item.line.style.height = rect.height + 'px';
