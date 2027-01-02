@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>구간 예측</title>
-    <link rel="stylesheet" href="../css/predict.css" />
+    <link rel="stylesheet" href="../css/predict.css?v=202701021232" />
   </head>
   <body>
     <nav class="tabs" role="tablist">
@@ -17,6 +17,7 @@
         <div class="controls">
           <label>종목<select id="symbol"><option value="QQQUSDT">나스닥</option><option value="SPYUSDT">S&amp;P 500</option></select></label>
           <label>시간봉<select id="tf"><option value="5">5분</option><option value="10">10분</option><option value="20">20분</option></select></label>
+          <label title="차트에 표시할 봉 개수 (40~3000)">봉 수<input id="barCount" type="number" min="40" max="3000" step="10" value="1000" inputmode="numeric" /></label>
           <div class="group"><button id="zoomIn" type="button" aria-label="확대">＋</button><button id="zoomOut" type="button" aria-label="축소">－</button></div>
           <button id="latest" type="button">최신으로</button><button id="random" type="button">랜덤 과거</button>
           <label class="check"><input id="hide" type="checkbox" checked />선택 이후 가리기</label>
@@ -70,6 +71,6 @@
       <h3 class="sub">실시간 QQQ·SPY 교차 확인 (NQ·ES 모델을 % 기준으로 적용, 2026-04 ~ 2026-12)</h3>
       <div id="volProxyTable" class="tablewrap"></div>
     </main>
-    <script src="../js/hub.js?v=202701021124"></script><script src="../js/ml-core.js?v=202701022100"></script><script src="../js/predict.js?v=202701021227"></script>
+    <script src="../js/hub.js?v=202701021124"></script><script src="../js/ml-core.js?v=202701022100"></script><script src="../js/predict.js?v=202701021232"></script>
   </body>
 </html>

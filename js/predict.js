@@ -4,7 +4,11 @@
   const source = new URLSearchParams(location.search).get('source') === 'excel' ? 'excel' : 'live', NAME = { QQQUSDT: '나스닥', SPYUSDT: 'S&P 500' };
   const pct = (v, d = 1) => (100 * v).toFixed(d) + '%', signed = (v, d = 2) => (v > 0 ? '+' : '') + pct(v, d), hours = h => (h < 12 ? h * 5 + '분' : h / 12 + '시간');
   const stamp = t => new Date(t + 32400000).toISOString().slice(0, 16).replace('T', ' '), css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-  let report = null, volModel = null, data = {}, view = { end: 0, count: 1000 }, bars = [], seg = null, drag = null, ticket = 0;
+  // 차트에 보여 줄 봉 개수. 확대·축소 버튼과 같은 범위(40~3000)이고, 새 키에만 따로 저장한다.
+  const BAR_MIN = 40, BAR_MAX = 3000, BAR_DEFAULT = 1000, BAR_KEY = 'nasdaq-v3-predict-bar-count', barCount = $('barCount');
+  const clampBars = v => Math.max(BAR_MIN, Math.min(BAR_MAX, Math.round(v)));
+  const savedBars = () => { try { const n = Number(localStorage.getItem(BAR_KEY)); return Number.isFinite(n) && n > 0 ? clampBars(n) : BAR_DEFAULT; } catch { return BAR_DEFAULT; } };
+  let report = null, volModel = null, data = {}, view = { end: 0, count: savedBars() }, bars = [], seg = null, drag = null, ticket = 0;
 
   // ---------- 데이터 ----------
   async function json(name, version = report?.created || Date.now()) {
@@ -49,7 +53,12 @@
   chart.addEventListener('pointerup', () => { if (drag?.moved) predict(); drag = null; }); chart.addEventListener('pointerleave', () => { hover = null; $('tip').hidden = true; paint(); });
   chart.addEventListener('wheel', e => { e.preventDefault(); view.end = Math.max(Math.min(view.count, bars.length) - 1, Math.min(bars.length - 1, view.end + Math.sign(e.deltaY || e.deltaX) * Math.ceil(view.count / 20))); paint(); }, { passive: false });
   $('scroll').oninput = e => { view.end = Math.max(Math.min(view.count, bars.length) - 1, +e.target.value); paint(); };
-  $('zoomIn').onclick = () => { view.count = Math.max(40, Math.round(view.count / 1.5)); paint(); }; $('zoomOut').onclick = () => { view.count = Math.min(3000, Math.round(view.count * 1.5)); paint(); };
+  barCount.value = view.count;
+  const showBarCount = () => { if (document.activeElement !== barCount) barCount.value = Math.round(view.count); };
+  function applyBarCount(raw) { const s = String(raw).trim(), n = Number(s); if (!s || !Number.isFinite(n)) { barCount.value = Math.round(view.count); return; } view.count = clampBars(n); barCount.value = view.count; try { localStorage.setItem(BAR_KEY, String(view.count)); } catch {} paint(); }
+  barCount.addEventListener('change', () => applyBarCount(barCount.value));
+  barCount.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); applyBarCount(barCount.value); barCount.blur(); } });
+  $('zoomIn').onclick = () => { view.count = Math.max(BAR_MIN, Math.round(view.count / 1.5)); showBarCount(); paint(); }; $('zoomOut').onclick = () => { view.count = Math.min(BAR_MAX, Math.round(view.count * 1.5)); showBarCount(); paint(); };
   $('hide').onchange = () => { paint(); predict(); }; new ResizeObserver(() => { paint(); if (!$('backtest').hidden) drawEquity(); }).observe(document.body);
   addEventListener('keydown', e => { if (!seg || !/^Arrow(Left|Right)$/.test(e.key) || /INPUT|SELECT/.test(e.target.tagName) || $('segment').hidden) return; e.preventDefault(); const d = (e.key === 'ArrowRight' ? 1 : -1) * (+$('tf').value / 5); select(seg.a + d, seg.b + d); });
 
