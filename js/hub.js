@@ -8,7 +8,7 @@
 
   const M5 = 300000, REST = 'https://fapi.binance.com/fapi/v1/klines?';
   const STREAM = 'wss://fstream.binance.com/market/stream?streams=';
-  const DATA = new URL('../data/', document.currentScript.src).href, DATA_VERSION = '202701021119';
+  const DATA = new URL('../data/', document.currentScript.src).href, DATA_VERSION = '202701021124';
   const LOCK_KEY = 'dual-wr-smi-binance-backoff', DAILY_KEY = 'dual-daily-ema-v1-';
   const states = new Map(), excelCache = new Map(), sleep = ms => new Promise(r => setTimeout(r, ms));
 

@@ -20,5 +20,11 @@ if (dry) console.log('확인만 했습니다. 저장하지 않았습니다.');
 else {
   for (const [symbol, rows] of result) pack(symbol, rows, { symbol, interval: 5 });
   const hub = path.join(ROOT, 'js/hub.js'), text = fs.readFileSync(hub, 'utf8'), v = new Date().toISOString().slice(0, 16).replace(/\D/g, ''), next = text.replace(/DATA_VERSION = '\d+'/, `DATA_VERSION = '${v}'`);
-  if (next === text) throw new Error('hub.js의 DATA_VERSION을 찾지 못했습니다.'); fs.writeFileSync(hub, next); console.log('DATA_VERSION', v, '· 이제 node scripts/check.mjs 를 실행하세요.');
+  if (next === text) throw new Error('hub.js의 DATA_VERSION을 찾지 못했습니다.'); fs.writeFileSync(hub, next);
+  // HTML이 부르는 hub.js 주소의 ?v=도 같은 값으로 맞춘다. 그래야 다음에 데이터를 갱신해도 브라우저가 새 hub.js를 받는다.
+  for (const f of ['index.html', 'chart.html', ...fs.readdirSync(path.join(ROOT, 'pages')).filter(n => n.endsWith('.html')).map(n => 'pages/' + n)]) {
+    const p = path.join(ROOT, f), html = fs.readFileSync(p, 'utf8'), changed = html.replace(/((?:\.\.\/)?js\/hub\.js)(?:\?v=\d+)?/g, `$1?v=${v}`);
+    if (changed !== html) fs.writeFileSync(p, changed);
+  }
+  console.log('DATA_VERSION', v, '· 이제 node scripts/check.mjs 를 실행하세요.');
 }
