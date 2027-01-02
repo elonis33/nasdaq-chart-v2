@@ -29,6 +29,18 @@ canvas{display:block;width:100%;height:calc(100vh - 250px);min-height:320px;curs
 th,td{padding:5px 12px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}th{font-weight:600;color:var(--muted);font-size:12px}th:first-child,td:first-child{text-align:left}
 tr.pick td{background:#e8eef4;font-weight:700}
 .legend{display:flex;gap:14px;margin:12px 0 6px;font-size:12px}.legend span:before{content:"";display:inline-block;width:14px;height:3px;margin-right:5px;vertical-align:middle;background:var(--c)}
+.volcard{margin:8px 0 12px;padding:10px 12px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.volcard h3{margin:0 0 2px;font-size:13px}.volcard h3 small{font-weight:400;color:var(--muted);font-size:11px}
+#volInfo{margin:2px 0 4px}
+.vrow{padding:8px 0;border-top:1px solid var(--line)}.vrow:first-child{border-top:0;padding-top:2px}
+.vtop{display:flex;justify-content:space-between;align-items:baseline}.vtop span{font-weight:600;color:var(--muted);font-size:12px}
+.vtop b{font-size:16px;font-variant-numeric:tabular-nums}
+.vbar{position:relative;height:9px;margin:5px 0 4px;border-radius:4px;background:#e9e3d6;overflow:hidden}
+.vbar i{position:absolute;top:0;bottom:0;border-radius:4px}
+.vbar .v10{background:#b9cfe6}.vbar .v25{background:var(--accent)}.vbar .vmed{width:2px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.35);border-radius:0}
+.vrow small{display:block;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.vrow small.hot{color:#b23a1b}.vrow small.calm{color:var(--accent)}
+h3.sub{margin:12px 0 4px;font-size:12px;color:var(--muted);font-weight:600}
 @media(max-width:900px){.split{grid-template-columns:1fr}canvas{height:340px}#status{margin-left:0}}
 @media(max-width:760px){body{padding:0 8px 16px}.tabs button{padding:6px 9px}.verdict{margin:6px 0;font-size:12px;line-height:1.4}
 #segment .controls,#play .controls{gap:6px;margin-bottom:6px}#segment label:has(>select),#play label:has(>select){font-size:0;gap:0}#segment label:has(>select)>*,#play label:has(>select)>*{font-size:13px}

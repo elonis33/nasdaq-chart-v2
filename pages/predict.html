@@ -29,6 +29,12 @@
       <aside>
         <h2 id="segTitle">선택한 구간</h2>
         <p id="segInfo" class="hint"></p>
+        <section id="volCard" class="volcard" aria-labelledby="volTitle">
+          <h3 id="volTitle">예상 움직임 폭 <small>(변동성 범위)</small></h3>
+          <p id="volInfo" class="hint"></p>
+          <div id="volResult"></div>
+          <p class="hint">앞으로 그 시간 동안의 <b>(최고가 − 최저가)</b> 폭입니다. 상승·하락 방향이나 현재가 기준 ±가격이 아닙니다. NQ·ES 2년 자료로 학습한 % 기준 모델이며, pt는 선택한 종목의 현재 가격으로 환산한 값입니다(QQQ·SPY는 1pt=1달러).</p>
+        </section>
         <div id="result"></div>
       </aside>
     </main>
@@ -55,7 +61,15 @@
       <h2>예측 확률과 실제 상승 비율</h2>
       <p class="hint">예측을 확률 순서로 10묶음으로 나눴습니다. 두 값이 가까울수록 확률을 믿을 수 있습니다.</p>
       <div id="mCalib" class="tablewrap"></div>
+      <h2>예상 움직임 폭 (변동성) 검증</h2>
+      <p id="volModelInfo" class="hint"></p>
+      <h3 class="sub">선택 기간 (2025-07 ~ 2026-06)</h3>
+      <div id="volSelTable" class="tablewrap"></div>
+      <h3 class="sub">최종 시험 (2026-07 ~ 2026-12, 모델·범위 선택에 쓰지 않은 기간)</h3>
+      <div id="volHoldTable" class="tablewrap"></div>
+      <h3 class="sub">실시간 QQQ·SPY 교차 확인 (NQ·ES 모델을 % 기준으로 적용, 2026-04 ~ 2026-12)</h3>
+      <div id="volProxyTable" class="tablewrap"></div>
     </main>
-    <script src="../js/hub.js?v=202701021124"></script><script src="../js/ml-core.js"></script><script src="../js/predict.js"></script>
+    <script src="../js/hub.js?v=202701021124"></script><script src="../js/ml-core.js?v=202701022100"></script><script src="../js/predict.js?v=202701022100"></script>
   </body>
 </html>

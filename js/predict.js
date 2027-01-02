@@ -4,11 +4,11 @@
   const source = new URLSearchParams(location.search).get('source') === 'excel' ? 'excel' : 'live', NAME = { QQQUSDT: '나스닥', SPYUSDT: 'S&P 500' };
   const pct = (v, d = 1) => (100 * v).toFixed(d) + '%', signed = (v, d = 2) => (v > 0 ? '+' : '') + pct(v, d), hours = h => (h < 12 ? h * 5 + '분' : h / 12 + '시간');
   const stamp = t => new Date(t + 32400000).toISOString().slice(0, 16).replace('T', ' '), css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-  let report = null, data = {}, view = { end: 0, count: 300 }, bars = [], seg = null, drag = null, ticket = 0;
+  let report = null, volModel = null, data = {}, view = { end: 0, count: 300 }, bars = [], seg = null, drag = null, ticket = 0;
 
   // ---------- 데이터 ----------
-  async function json(name) {
-    const r = await fetch(MODEL + name + '?v=' + (report?.created || Date.now())); if (!r.ok) throw Error(name + ' HTTP ' + r.status);
+  async function json(name, version = report?.created || Date.now()) {
+    const r = await fetch(MODEL + name + '?v=' + version); if (!r.ok) throw Error(name + ' HTTP ' + r.status);
     if (!name.endsWith('.gz')) return r.json(); const b = new Uint8Array(await r.arrayBuffer());
     return JSON.parse(b[0] === 0x1f ? await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text() : new TextDecoder().decode(b));
   }
@@ -60,8 +60,70 @@
   }
   // 구간이 끝난 시점보다 앞선 자료로만 학습한 모델을 고른다.
   function foldFor(t) { const f = report.folds.findIndex(([a, b]) => t >= a && t < b); return t >= report.folds.at(-1)[1] || t > report.trainedTo ? report.folds.length : f < report.first ? -1 : f; }
+
+  // ---------- 예상 움직임 폭 (변동성) ----------
+  const VOLKEY = { QQQUSDT: 'NQ', SPYUSDT: 'ES' };
+  function volModelFor(t) {
+    if (!volModel) return { models: null, label: '' };
+    const folds = volModel.folds, last = folds.at(-1);
+    if (t >= last.end) return { models: volModel.final, label: '2025-01~2026-12 전체 자료로 학습한 모델' };
+    const f = folds.find(x => t >= x.start && t < x.end);
+    if (!f) return { models: null, label: `변동성 모델의 순차 검증은 ${stamp(folds[0].start).slice(0, 10)}부터입니다. 그 이후 구간을 골라 주세요.` };
+    return { models: f.models, label: `${stamp(f.start).slice(0, 10)} 이전 자료로만 학습한 모델(이 구간의 결과를 미리 보지 않음)` };
+  }
+  const pct2 = v => (100 * v).toFixed(2) + '%';
+  const pt2 = (v, price) => { const p = v * price; return (p >= 100 ? p.toFixed(0) : p >= 10 ? p.toFixed(1) : p.toFixed(2)) + 'pt'; };
+  function drawVol() {
+    const box = $('volResult'), info = $('volInfo');
+    if (!volModel) { info.textContent = '변동성 모델을 불러오지 못했습니다.'; box.replaceChildren(); return; }
+    if (!seg || !data) return;
+    const { p } = cur(), key = VOLKEY[$('symbol').value], s = seg, t = p.T[s.b], vm = volModelFor(t);
+    info.textContent = vm.models ? `${stamp(t)} 기준 · ${vm.label}` + (source === 'live' ? ' · NQ·ES % 모델을 실시간 QQQ·SPY에 적용(밴드·시각 평균은 2026-04~12 QQQ·SPY 자료로 보정)' : '') : vm.label;
+    if (!vm.models) { box.replaceChildren(); return; }
+    const slot = ML.volSlot(t), price = p.C[s.b], x = new Float64Array(ML.VOL_DIM), nodes = [];
+    for (const h of HORIZONS) {
+      const m = vm.models[key]?.[String(h)]; if (!m || !ML.volFeatures(p, s.b, h, x)) continue;
+      let z = 0; for (let a = 0; a < ML.VOL_DIM; a++) z += m.coef[a] * x[a];
+      const proxy = source === 'live' ? volModel.proxy?.[$('symbol').value]?.[String(h)] : null;
+      const q = proxy ? proxy.q : m.q, med = Math.exp(z + q[2]), lo25 = Math.exp(z + q[1]), hi75 = Math.exp(z + q[3]), lo10 = Math.exp(z + q[0]), hi90 = Math.exp(z + q[4]);
+      const avgPct = proxy ? (proxy.todAvgPct[slot] || proxy.avgPct) : (m.todAvgPct[slot] || m.avgPct), mult = med / avgPct;
+      const vs = proxy ? { ...proxy.cross, label: '실시간 교차 확인' } : { ...volModel.validation[key][String(h)].hold, label: '최종 시험' };
+      const el = document.createElement('div'); el.className = 'vrow';
+      const top = document.createElement('div'); top.className = 'vtop'; const a = document.createElement('span'), b = document.createElement('b');
+      a.textContent = hours(h) + ' 뒤'; b.textContent = `${pt2(med, price)} · ${pct2(med)}`; top.append(a, b); el.append(top);
+      const bar = document.createElement('div'); bar.className = 'vbar';
+      const mk = (cls, left, right) => { const i = document.createElement('i'); i.className = cls; i.style.left = (left / hi90 * 100).toFixed(2) + '%'; i.style.width = ((right - left) / hi90 * 100).toFixed(2) + '%'; return i; };
+      const tick = document.createElement('i'); tick.className = 'vmed'; tick.style.left = (med / hi90 * 100).toFixed(2) + '%';
+      bar.append(mk('v10', lo10, hi90), mk('v25', lo25, hi75), tick); el.append(bar);
+      const line = (text, c) => { const sm = document.createElement('small'); sm.textContent = text; if (c) sm.className = c; el.append(sm); };
+      line(`중앙값 ${pt2(med, price)} (${pct2(med)}) · P25~P75 ${pt2(lo25, price)}~${pt2(hi75, price)} (${pct2(lo25)}~${pct2(hi75)})`);
+      line(`P10~P90 ${pt2(lo10, price)}~${pt2(hi90, price)} (${pct2(lo10)}~${pct2(hi90)})`);
+      line(`이 시간대 평균 ${pt2(avgPct, price)} (${pct2(avgPct)})의 ${mult.toFixed(2)}배${mult >= 1.1 ? ' 큰 장' : mult <= 0.9 ? ' 조용한 장' : ''}`, mult >= 1.1 ? 'hot' : mult <= 0.9 ? 'calm' : '');
+      line(proxy ? `실시간 교차 확인 R² ${vs.r2.toFixed(3)} · r ${vs.r.toFixed(3)} · MAE ${(100 * vs.mae).toFixed(3)}%p (${vs.maePts.toFixed(2)}pt) · n ${vs.n.toLocaleString()} (밴드는 이 기간 QQQ·SPY 자료로 보정)` : `최종 시험 R² ${vs.r2.toFixed(3)} (같은 시각 평균 기준선 ${vs.r2Tod.toFixed(3)}, 전체 평균 ${vs.r2Mean.toFixed(3)}) · P10~P90 실제 포함 ${(100 * vs.cov80).toFixed(1)}% · n ${vs.n.toLocaleString()}`);
+      nodes.push(el);
+    }
+    box.replaceChildren(...nodes);
+  }
+  function showVolModels() {
+    const info = $('volModelInfo');
+    if (!volModel) { info.textContent = '변동성 모델을 불러오지 못했습니다.'; return; }
+    info.textContent = `NQ·ES 2년 자료(${volModel.trained.from.slice(0, 10)}~${volModel.trained.to.slice(0, 10)})로 분기마다 그 이전 자료만 다시 학습해 2025-07~2026-12를 순차 평가했습니다. 최종 시험(2026-07~12)은 모델·범위 선택에 쓰지 않았습니다. 범위는 미래 고가−저가 폭이며 현재가 기준 ±가격이 아닙니다. 밴드는 그 전 자료로 보정했습니다(P25~P75 목표 50%, P10~P90 목표 80%). 실시간 QQQ·SPY 교차 확인은 2026-04~12 QQQ·SPY 저장 자료에 NQ·ES 모델을 적용해 밴드·시각 평균을 맞춘 결과이며 학습에는 쓰지 않았습니다.`;
+    const cols = ['종목·시간', '표본', '모델 R²', '같은 시각 평균 R²', '전체 평균 R²', '최근 변동성만 R²', '상관 r', 'MAE %p (pt)', 'MAE 시각기준 (pt)', 'P25~75 실제 포함', 'P10~90 실제 포함'];
+    const rowsFor = period => ['NQ', 'ES'].flatMap(k => HORIZONS.map(h => {
+      const v = volModel.validation[k][String(h)][period];
+      return [`${k} ${hours(h)}`, v.n.toLocaleString(), v.r2.toFixed(3), v.r2Tod.toFixed(3), v.r2Mean.toFixed(3), v.r2Vol.toFixed(3), v.r.toFixed(3), `${(100 * v.mae).toFixed(3)}%p (${v.maePts.toFixed(1)})`, `${(100 * v.maeTod).toFixed(3)}%p (${v.maePtsTod.toFixed(1)})`, `${(100 * v.cov50).toFixed(1)}%`, `${(100 * v.cov80).toFixed(1)}%`];
+    }));
+    table($('volSelTable'), cols, rowsFor('sel')); table($('volHoldTable'), cols, rowsFor('hold'));
+    const cols2 = ['종목·시간', '표본', 'R²', '상관 r', 'MAE %p (pt)'];
+    const rows2 = [['QQQUSDT', 'NQ'], ['SPYUSDT', 'ES']].flatMap(([pn, k]) => HORIZONS.map(h => {
+      const v = volModel.proxy[pn][String(h)].cross;
+      return [`${pn === 'QQQUSDT' ? 'QQQ' : 'SPY'}(→${k}) ${hours(h)}`, v.n.toLocaleString(), v.r2.toFixed(3), v.r.toFixed(3), `${(100 * v.mae).toFixed(3)}%p (${v.maePts.toFixed(1)})`];
+    }));
+    table($('volProxyTable'), cols2, rows2);
+  }
   async function predict() {
     if (!seg || !report) return; const id = ++ticket, { p, other, map } = cur(), s = seg, x = new Float32Array(ML.NF), t = p.T[s.b], fold = foldFor(t), box = $('result');
+    drawVol();
     if (fold < 0) { box.textContent = '2026년 2월 이전 구간은 모델이 이미 학습한 기간이라 예측하지 않습니다. 2월 이후 구간을 골라 주세요.'; return; }
     if (!ML.features(p, other, map, s.b, s.len, x)) { box.textContent = '이 시점은 지표를 계산할 과거 봉이나 상대 종목 봉이 부족합니다.'; return; }
     let list; try { list = await Promise.all(HORIZONS.map(h => bundle(fold, h))); } catch (e) { box.textContent = '모델을 불러오지 못했습니다: ' + e.message; return; } if (id !== ticket) return;
@@ -120,7 +182,7 @@
   }
   $('mHorizon').onchange = showModels;
 
-  for (const b of document.querySelectorAll('[role=tab]')) b.onclick = () => { for (const o of document.querySelectorAll('[role=tab]')) { o.setAttribute('aria-selected', String(o === b)); $(o.dataset.tab).hidden = o !== b; } if (b.dataset.tab === 'backtest') runBacktest(); else if (b.dataset.tab === 'models') showModels(); else paint(); };
+  for (const b of document.querySelectorAll('[role=tab]')) b.onclick = () => { for (const o of document.querySelectorAll('[role=tab]')) { o.setAttribute('aria-selected', String(o === b)); $(o.dataset.tab).hidden = o !== b; } if (b.dataset.tab === 'backtest') runBacktest(); else if (b.dataset.tab === 'models') { showModels(); showVolModels(); } else paint(); };
   function verdict() { // 최종 시험 결과를 그대로 요약한다
     const good = report.horizons.filter(r => r.holdAucCI[0] > 0.5), tested = report.backtest.filter(b => b.hold[0].count + b.hold[1].count > 0), net = tested.map(b => (b.hold[0].total + b.hold[1].total) / 2), k = net.indexOf(Math.max(...net));
     $('verdict').textContent = (good.length ? `최종 시험(10~12월)에서 ${good.map(r => hours(r.horizon)).join(', ')} 뒤 예측만 동전 던지기보다 나았습니다.` : '최종 시험(10~12월)에서 동전 던지기보다 확실히 나은 예측 시간은 없었습니다.') + ` 비용을 뺀 백테스트 수익은 가장 좋은 경우가 ${hours(tested[k].horizon)} 예측의 ${signed(net[k])}입니다. 확률은 참고용으로만 쓰세요.`;
@@ -128,6 +190,7 @@
   (async () => {
     try {
       report = await json('report.json'); if (report.version !== ML.FEATURE_VERSION) throw Error('모델과 화면 버전이 다릅니다. 새로고침해 주세요'); for (const id of ['btHorizon', 'mHorizon']) for (const h of HORIZONS) $(id).add(new Option(hours(h) + ' 뒤', h)); $('btMargin').value = report.backtest[0].margin * 100; verdict();
+      volModel = await json('volatility.json.gz', Date.now()).catch(e => { console.warn(e); return null; });
       await loadBars(); $('status').textContent = source === 'excel' ? '엑셀 데이터' : '바이낸스 데이터'; makeBars(); goLatest();
       if (source === 'live') { let last = Date.now(); const stop = await Hub.subscribe('QQQUSDT', async () => { if (Date.now() - last < 60000 || document.hidden || !innerWidth || drag) return; last = Date.now(); const atEnd = view.end >= bars.length - 1 && seg?.b === cur().p.N - 1; await loadBars(); makeBars(); if (atEnd) goLatest(); else paint(); }); addEventListener('pagehide', stop); }
     } catch (e) { console.error(e); $('status').textContent = '오류: ' + e.message; }

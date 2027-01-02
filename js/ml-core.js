@@ -117,5 +117,30 @@
     return { trades, curve, count: c, total: eq - 1, mdd, hit: c ? wins / c : null, avgGross: c ? g / c : null, avgNet: c ? mean : null, t: sd ? (mean / sd) * Math.sqrt(c) : null };
   }
 
-  root.ML = { FEATURE_VERSION, WARMUP, HORIZONS, MIN_SEG, MAX_SEG, NAMES, NF, PATH, closedWeekend, cleanBars, prepare, align, features, score, predict, sigmoid, logit, backtest };
+  // ---------- 예상 움직임 폭(변동성) 특징 ----------
+  // i 시점까지의 봉만 쓴다. h는 앞으로 볼 5분봉 개수(6/12/24/48). 화면과 학습이 같은 계산을 쓴다.
+  const VOL_SLOT_OFF = 11, VOL_DIM = VOL_SLOT_OFF + 48;
+  function volFeatures(p, i, h, out, at = 0) {
+    if (!(i >= WARMUP) || i - h + 1 < 0) return false;
+    const v = p.vol[i], c = p.C[i]; let k = at;
+    out[k++] = 1;
+    out[k++] = Math.log(v);
+    out[k++] = Math.log(p.v24[i]);
+    let tr = 0; for (let n = 0; n < 14; n++) { const j = i - n, pc = j > 0 ? p.C[j - 1] : p.C[j]; tr += Math.max(p.H[j] - p.L[j], Math.abs(p.H[j] - pc), Math.abs(p.L[j] - pc)); }
+    out[k++] = Math.log(Math.max(tr / 14 / c, 1e-6));
+    let hi = -Infinity, lo = Infinity; for (let n = 0; n < h; n++) { const j = i - n; if (p.H[j] > hi) hi = p.H[j]; if (p.L[j] < lo) lo = p.L[j]; }
+    out[k++] = Math.log(Math.max((hi - lo) / c, 1e-6));
+    const z20 = (c / p.emas[0][i] - 1) / (v * Math.sqrt(20)); out[k++] = clip(z20, 6); out[k++] = Math.min(6, Math.abs(z20));
+    out[k++] = Math.min(6, Math.abs(c / p.emas[2][i] - 1) / (v * Math.sqrt(100)));
+    out[k++] = Math.log(Math.max((p.day[0][i] - p.day[1][i]) / c, 1e-6));
+    out[k++] = Math.min(6, Math.abs(p.lc[i] - p.lc[i - 5]) / (v * Math.sqrt(5)));
+    out[k++] = Math.min(6, Math.abs(p.lc[i] - p.lc[i - 1]) / v);
+    for (let s = 0; s < 48; s++) out[k++] = 0;
+    const t = p.T[i] + 300000, ny = t - (usDst(t) ? 4 : 5) * 3600000, min = ((ny % 86400000) + 86400000) % 86400000 / 60000, slot = Math.min(47, Math.floor(min / 30));
+    out[at + VOL_SLOT_OFF + slot] = 1;
+    return true;
+  }
+  const volSlot = t => { const c = t + 300000, ny = c - (usDst(c) ? 4 : 5) * 3600000; return Math.min(47, Math.floor((((ny % 86400000) + 86400000) % 86400000 / 60000) / 30)); };
+
+  root.ML = { FEATURE_VERSION, WARMUP, HORIZONS, MIN_SEG, MAX_SEG, NAMES, NF, PATH, VOL_DIM, VOL_SLOT_OFF, closedWeekend, cleanBars, prepare, align, features, volFeatures, volSlot, score, predict, sigmoid, logit, backtest };
 })(typeof window === 'undefined' ? globalThis : window);
