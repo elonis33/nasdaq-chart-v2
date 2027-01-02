@@ -4,7 +4,7 @@
   const source = new URLSearchParams(location.search).get('source') === 'excel' ? 'excel' : 'live', NAME = { QQQUSDT: '나스닥', SPYUSDT: 'S&P 500' };
   const pct = (v, d = 1) => (100 * v).toFixed(d) + '%', signed = (v, d = 2) => (v > 0 ? '+' : '') + pct(v, d), hours = h => (h < 12 ? h * 5 + '분' : h / 12 + '시간');
   const stamp = t => new Date(t + 32400000).toISOString().slice(0, 16).replace('T', ' '), css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-  let report = null, volModel = null, data = {}, view = { end: 0, count: 300 }, bars = [], seg = null, drag = null, ticket = 0;
+  let report = null, volModel = null, data = {}, view = { end: 0, count: 1000 }, bars = [], seg = null, drag = null, ticket = 0;
 
   // ---------- 데이터 ----------
   async function json(name, version = report?.created || Date.now()) {
